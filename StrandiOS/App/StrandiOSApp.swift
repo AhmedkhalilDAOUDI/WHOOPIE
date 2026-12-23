@@ -38,7 +38,6 @@ struct StrandiOSApp: App {
     @StateObject private var liftSession: LiftSessionController
     @Environment(\.scenePhase) private var scenePhase
     /// Appearance preference (System/Light/Dark). Default follows the OS; the Settings picker writes it.
-    @AppStorage(AppearanceMode.storageKey) private var appearanceRaw = AppearanceMode.system.rawValue
     /// Chart data-colour style (Titanium / Classic throwback). Re-colours gauges + charts.
     @AppStorage(ChartStyle.storageKey) private var chartStyleRaw = ChartStyle.titanium.rawValue
     /// Chrome accent colour (mint / WHOOP blue / custom). Chrome only — never the data colour worlds.
@@ -234,7 +233,7 @@ struct StrandiOSApp: App {
                 // v5 L3: the shared stress check-in nudge surface, so the Breathe screen's passive
                 // card observes the SAME instance the central detector (AppModel.evaluateStress) posts to.
                 .environment(\.stressNudgeCenter, model.stressNudgeCenter)
-                .preferredColorScheme(AppearanceMode.resolve(appearanceRaw).colorScheme)
+                .preferredColorScheme(.dark)
                 // Match SwiftUI format styles to the localization selected by the app's bundles. Language
                 // changes are process-wide on Apple and are applied after the documented reopen.
                 .environment(\.locale, AppLanguage.activeLocale)
@@ -466,12 +465,12 @@ private struct iOSRootView: View {
         // seeded simulator build can be screenshotted deterministically for verification + marketing.
         // No-op in Release (whole branch is #if DEBUG) and when the arg is absent.
         if let demo = DemoScreens.requested {
-            // Inherit the app appearance (set via the Theme picker, or `-theme.appearance light|dark`
-            // in the launch arguments) so demo/marketing shots can be taken in either scheme.
+            // Demo screens use the same appearance as the daily dashboard.
             return AnyView(
                 NavigationStack {
                     demo
-                        .background(StrandPalette.surfaceBase.ignoresSafeArea())
+                        .background { WhoopieBackground() }
+                        .tabRouteDestinations()
                         .navigationBarTitleDisplayMode(.inline)
                 }
             )
@@ -573,6 +572,9 @@ enum DemoScreens {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--demo-screen"), i + 1 < args.count else { return nil }
         switch args[i + 1].lowercased() {
+        case "journal": return AnyView(WhoopieJournal())
+        case "training": return AnyView(WhoopieTrain().background { WhoopieBackground() })
+        case "healthspan": return AnyView(WhoopieHealth().background { WhoopieBackground() })
         case "today":    return AnyView(TodayView())
         // The DEFAULT iOS Today (`noop.liquidTodayEnabled` ships true), so it needs its own entry — plain
         // "today" renders the CLASSIC screen, which is exactly the screen whose behaviour Liquid was found

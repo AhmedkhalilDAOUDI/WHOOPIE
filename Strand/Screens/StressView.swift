@@ -218,8 +218,13 @@ struct StressView: View {
         VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
 
             // 1. HERO — the liquid stress-level vessel + band + one plain-English line, all in one card.
+            #if os(iOS)
+            WhoopieStressMeter(model: model)
+                .staggeredAppear(index: 0)
+            #else
             heroCard(model)
                 .staggeredAppear(index: 0)
+            #endif
 
             // 1b. ADVANCED HRV readouts (additive, on-demand). A separate, clearly-labelled card
             //     that appears only when at least one engine returned a value. It sits BELOW the
@@ -745,6 +750,166 @@ private struct StressHeroGauge: View {
     }
 }
 
+#if os(iOS)
+/// The Today entry uses the same stored series and baseline fallback as the detail screen.
+struct WhoopieStressPreview: View {
+    @EnvironmentObject private var repo: Repository
+    @State private var model: StressModel?
+
+    var body: some View {
+        NavigationLink(value: TabRoute.stress) {
+            if let model {
+                WhoopieStressMeter(model: model, compact: true)
+            } else {
+                Label("Stress monitor", systemImage: "waveform.path.ecg")
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the stress timeline and trends")
+        .task(id: repo.refreshSeq) {
+            let stored = await repo.series(key: "stress", source: "my-whoop")
+            guard !Task.isCancelled else { return }
+            model = StressModel(days: repo.days, stored: stored)
+        }
+    }
+}
+
+/// A dated daily reading. Keep it separate from the intraday estimates below.
+struct WhoopieStressMeter: View {
+    let model: StressModel
+    var compact = false
+
+    private var accent: Color {
+        switch model.band {
+        case .low: return StressRamp.calm
+        case .medium: return StressRamp.steady
+        case .high: return StressRamp.tense
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Stress monitor", systemImage: "waveform.path.ecg")
+                    .font(.headline)
+                Spacer()
+                if compact {
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                }
+            }
+            if compact {
+                HStack(spacing: 16) {
+                    dial(size: 116)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(model.band.title).font(.caption.bold()).foregroundStyle(accent)
+                        dateLabel
+                        history
+                    }
+                }
+            } else {
+                dial(size: 240)
+                    .frame(maxWidth: .infinity)
+                HStack {
+                    Text(model.usingStored ? "Daily score" : "Daily estimate")
+                    Spacer()
+                    dateLabel
+                }
+                .font(.subheadline)
+                Text(model.explanation)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                if model.fullTrend.count > 1 {
+                    Divider()
+                    Text("Last \(min(model.fullTrend.count, 14)) readings")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    history
+                }
+            }
+        }
+        .padding(16)
+        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.10), lineWidth: 1))
+    }
+
+    private var dateLabel: some View {
+        Text(verbatim: model.scoreDay)
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+    }
+
+    private var history: some View {
+        HStack(alignment: .bottom, spacing: 4) {
+            ForEach(Array(model.sparkValues.enumerated()), id: \.offset) { index, value in
+                Capsule()
+                    .fill(StressRamp.color(value))
+                    .opacity(index == min(model.fullTrend.count, 14) - 1 ? 1 : 0.66)
+                    .frame(maxWidth: 17)
+                    .frame(height: 3 + CGFloat(value / 3) * (compact ? 24 : 38))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Recent stress scores")
+        .accessibilityValue(model.sparkValues.map { StressTrace.formatLevel($0) }.joined(separator: ", "))
+    }
+
+    private func dial(size: CGFloat) -> some View {
+        ZStack {
+            Canvas { context, bounds in
+                let center = CGPoint(x: bounds.width / 2, y: bounds.width / 2)
+                let radius = bounds.width * 0.448
+                func point(_ fraction: Double, _ length: CGFloat) -> CGPoint {
+                    let angle = (145 + fraction * 250) * Double.pi / 180
+                    return CGPoint(x: center.x + cos(angle) * length, y: center.y + sin(angle) * length)
+                }
+                for index in 0...60 {
+                    let t = Double(index) / 60
+                    let major = index.isMultiple(of: 10)
+                    var tick = Path()
+                    tick.move(to: point(t, radius * (major ? 0.78 : 0.86)))
+                    tick.addLine(to: point(t, radius))
+                    let color = StressRamp.color(t * 3).opacity(t <= model.score / 3 ? 1 : 0.28)
+                    context.stroke(tick, with: .color(color), style: StrokeStyle(lineWidth: size * 0.012, lineCap: .round))
+                }
+                let marker = point(model.score / 3, radius * 0.92)
+                let r = size * 0.031
+                let dot = Path(ellipseIn: CGRect(x: marker.x-r, y: marker.y-r, width: 2*r, height: 2*r))
+                context.fill(dot, with: .color(.white))
+                context.stroke(dot, with: .color(accent), lineWidth: size * 0.009)
+            }
+            if !compact {
+                HStack {
+                    Text("0")
+                    Spacer()
+                    Text("3")
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, size * 0.13)
+                .offset(y: size * 0.335)
+            }
+            VStack(spacing: 2) {
+                Text(StressTrace.formatLevel(model.score))
+                    .font(StrandFont.rounded(size * 0.24, weight: .semibold))
+                    .monospacedDigit()
+                if !compact {
+                    Text(model.band.title)
+                        .font(.caption.bold())
+                        .tracking(1.2)
+                        .foregroundStyle(accent)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .frame(height: size * 0.87, alignment: .top)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Stress \(StressTrace.formatLevel(model.score)) of 3, \(model.band.title)")
+    }
+}
+#endif
+
 // MARK: - Stress band
 
 enum StressBand {
@@ -787,9 +952,16 @@ enum StressRamp {
     /// Band anchors, lifted from the shared palette (no hard-coded hex). These are the
     /// blue / green / amber the totals legend and band dots use, kept in lock-step with
     /// the gauge gradient below.
+    #if os(iOS)
+    static let calm = WhoopieMetric.recovery.color
+    static let steady = WhoopieMetric.sleep.color
+    static let tense = WhoopieMetric.strain.color
+    #else
     static let calm    = StrandPalette.accent         // #60A0E0 — calm WHOOP blue
     static let steady  = StrandPalette.statusPositive // #03E095 — balanced WHOOP green
     static let tense   = StrandPalette.statusWarning  // #F0A020 — high WHOOP amber
+
+    #endif
 
     /// The 3-stop gauge ramp, evenly spaced (blue → green → amber).
     static let stops: [Gradient.Stop] = [
@@ -831,6 +1003,7 @@ private struct StressInputs: Equatable {
 // MARK: - Stress model (transparent: stored value OR z-score derivation)
 
 struct StressModel {
+    let scoreDay: String
     let score: Double            // 0–3 (today)
     let band: StressBand
     let explanation: String
@@ -902,6 +1075,7 @@ struct StressModel {
             : nil
 
         let s = storedToday ?? derivedToday ?? 1.5
+        self.scoreDay = today.day
         self.usingStored = storedToday != nil
         self.score = s
         self.band = StressBand(score: s)

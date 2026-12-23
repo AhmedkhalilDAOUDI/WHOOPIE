@@ -194,7 +194,6 @@ struct SleepView: View {
                     alarmsEntry
                 }
             }
-            // LiquidScoreGauge owns its own count-up animation (same as Home heroes).
             // Persist the freshly-built model so subsequent renders with the same inputs hit
             // the cache. Writing State during body is not allowed, so commit it after layout;
             // `resolved` already drives THIS frame, so there is no flash and no extra rebuild.
@@ -539,7 +538,26 @@ struct SleepView: View {
                 .accessibilityAddTraits(.isHeader)
 
             if let score {
-                // Same LiquidVessel gauge as Home (`LiquidTodayView` / `HeroScoreCell`).
+                #if os(iOS)
+                HStack(spacing: NoopMetrics.space3) {
+                    WhoopieScoreOrb(metric: .sleep, value: score, size: 136)
+                    VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                        Text(sleepScoreWord(score))
+                            .font(StrandFont.subhead.weight(.semibold))
+                            .foregroundStyle(WhoopieMetric.sleep.color)
+                        Text(durationText(night.stages.asleep))
+                            .font(StrandFont.rounded(27, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .minimumScaleFactor(0.8)
+                        Text("Time asleep")
+                            .font(StrandFont.footnote)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, NoopMetrics.screenPadding)
+                .accessibilityElement(children: .combine)
+                #else
                 VStack(spacing: 8) {
                     LiquidScoreGauge(
                         score: score,
@@ -558,6 +576,7 @@ struct SleepView: View {
                 .padding(.top, 8)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(String(localized: "Sleep performance \(Int(score.rounded())) of 100, \(sleepScoreWord(score))"))
+                #endif
             } else {
                 VStack(spacing: NoopMetrics.space1) {
                     CountUpText(
@@ -593,11 +612,15 @@ struct SleepView: View {
     /// Fixed night-scene band behind Sleep scroll content — same ScreenScaffold.topBackground pattern
     /// as Home's sky. Tall enough for safe-area + hero; fades to surfaceBase before the first card.
     private var sleepNightTopBackground: some View {
+        #if os(iOS)
+        Color.clear
+        #else
         SleepPerformanceNightScene()
             .frame(maxWidth: .infinity)
             .frame(height: 440, alignment: .top)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+        #endif
     }
 
     /// A short Rest state word for the hero gauge — same banding the synthesis hero uses.

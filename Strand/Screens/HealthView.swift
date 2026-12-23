@@ -726,6 +726,7 @@ private struct FitnessAgeSection: View {
 
     /// Latest weekly Fitness Age (years) read from the "fitness_age" metricSeries, nil until loaded/computed.
     @State private var fitnessAge: Double?
+    @State private var orbVitality: Double?
     /// Latest estimated VO₂max (ml/kg/min) from "vo2max_est" — present even without a waist (the Uth
     /// HR-ratio fallback, #1391); a waist upgrades it to the more accurate Nes waist-based estimate.
     @State private var vo2max: Double?
@@ -739,14 +740,9 @@ private struct FitnessAgeSection: View {
     /// Reveal the readiness checklist (the "ⓘ How accurate is this?" disclosure under a shown value).
     @State private var showReadiness = false
 
-    /// The two drill-downs this section can present, as ONE enum-driven sheet — two stacked
-    /// `.sheet` modifiers race on macOS (only one wins) and neither carried a fixed frame, so a
-    /// single item-driven sheet (mirrors WorkoutsView / FusedRecordView) is the reliable idiom.
-    /// - `.trend`: the full metric trend (existing MetricDetailView for "fitness_age"). These shared
-    ///   screens aren't hosted in a per-screen NavigationStack, so a sheet is the in-app drill-down.
-    /// - `.settings`: Settings (the profile card) so a required-missing input can be filled in place.
+    // Use one sheet so Healthspan, the trend and Settings share the same presentation.
     private enum FitnessSheet: String, Identifiable {
-        case trend, settings
+        case healthspan, trend, settings
         var id: String { rawValue }
     }
     @State private var fitnessSheet: FitnessSheet?
@@ -784,17 +780,20 @@ private struct FitnessAgeSection: View {
             content
         }
         .sheet(item: $fitnessSheet) { which in
-            NavigationStack {
-                switch which {
-                case .trend:
-                    if let m = fitnessAgeMetric { MetricDetailView(metric: m) }
-                case .settings:
-                    SettingsView()
+            if which == .healthspan {
+                HealthspanSheet()
+            } else {
+                NavigationStack {
+                    if which == .trend {
+                        if let metric = fitnessAgeMetric { MetricDetailView(metric: metric) }
+                    } else {
+                        SettingsView()
+                    }
                 }
+                #if os(macOS)
+                .frame(width: 900, height: 820)
+                #endif
             }
-            #if os(macOS)
-            .frame(width: 900, height: 820)
-            #endif
         }
         .task(id: repo.refreshSeq) { await load() }
     }
@@ -832,14 +831,6 @@ private struct FitnessAgeSection: View {
             // Brief read of the weekly value; honest placeholder rather than an empty gap.
             ComingSoon(what: "Reading your Fitness Age…", symbol: "figure.run")
         }
-    }
-
-    /// The hero vessel's fill (0…1): younger reads FULLER. Maps a fitness age across a 20…70-year span
-    /// onto a full→empty gauge, so a 30-year fitness age fills high and a 65 fills low. Purely a visual
-    /// anchor for the gauge — the number and the ± band carry the real read-out.
-    private func fitnessAgeFraction(_ age: Double) -> Double {
-        let lo = 20.0, hi = 70.0
-        return max(0.05, min(1, (hi - age) / (hi - lo)))
     }
 
     /// The younger/older-than-your-age subtitle as whole-phrase variants per count and direction, so
@@ -894,6 +885,14 @@ private struct FitnessAgeSection: View {
         .accessibilityHint("Opens Settings to add your waist measurement")
     }
 
+    private var fitnessOrbDiameter: CGFloat {
+        #if os(macOS)
+        156
+        #else
+        96
+        #endif
+    }
+
     private func heroCard(age: Double) -> some View {
         let shown = Int(age.rounded())
         let bound = fitnessAgeBoundSymbol(age)
@@ -901,54 +900,50 @@ private struct FitnessAgeSection: View {
         let years = Int(abs(delta).rounded())
         let younger = delta >= 0
         return VStack(alignment: .leading, spacing: NoopMetrics.space4) {
-            // Tap the hero body to open the full "fitness_age" trend.
-            Button { fitnessSheet = .trend } label: {
-                HStack(alignment: .center, spacing: NoopMetrics.space5) {
-                    // The signature liquid gauge anchors the hero: a vessel tinted to the Charge world,
-                    // filled by how young the fitness age reads (younger = fuller), with the age counting
-                    // up over it. Same HeroScoreCell idiom as Today. tapPassesThrough is what actually makes
-                    // taps reach the trend Button: a plain splash gesture on the vessel swallows them.
-                    ZStack {
-                        LiquidVessel(value: fitnessAgeFraction(age), tint: StrandPalette.chargeColor,
-                                     animated: true, tapPassesThrough: true)
-                            .frame(width: 96, height: 96)
+            HStack(alignment: .center, spacing: NoopMetrics.space5) {
+                Button { fitnessSheet = .healthspan } label: {
+                    AgeOrb(diameter: fitnessOrbDiameter, vitality: orbVitality) {
                         CountUpNumber(value: Double(shown), font: StrandFont.rounded(30), prefix: bound)
-                            .foregroundStyle(.white)
-                            .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
-                            .allowsHitTesting(false)
                     }
-                    VStack(alignment: .leading, spacing: NoopMetrics.space1) {
-                        Text("Fitness Age").strandOverline()
-                        Text(ageDeltaLine(years: years, younger: younger, bound: bound))
-                            .font(StrandFont.subhead)
-                            .foregroundStyle(younger ? StrandPalette.statusPositive : StrandPalette.statusWarning)
-                    }
-                    Spacer(minLength: 0)
-                    if let vo2 = vo2max {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text("VO₂max").strandOverline()
-                            Text(String(format: "%.0f", vo2))
-                                .font(StrandFont.number(30))
-                                .foregroundStyle(StrandPalette.metricCyan)
-                            Text("ml/kg/min")
-                                .font(StrandFont.footnote)
-                                .foregroundStyle(StrandPalette.textTertiary)
-                            Text("\(String(localized: "On-device")) · \(vo2MaxEstimatorDisplayName(vo2maxEstimator))")
-                                .font(StrandFont.footnote)
-                                .foregroundStyle(StrandPalette.textTertiary)
-                        }
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(StrandPalette.textTertiary)
-                        .accessibilityHidden(true)
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(LiquidPressStyle())
+                .accessibilityLabel("Fitness Age \(bound)\(shown)")
+                .accessibilityHint("Opens Healthspan and WHOOPIE Age")
+
+                Button { fitnessSheet = .trend } label: {
+                    HStack(alignment: .center, spacing: NoopMetrics.space5) {
+                        VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                            Text("Fitness Age").strandOverline()
+                            Text(ageDeltaLine(years: years, younger: younger, bound: bound))
+                                .font(StrandFont.subhead)
+                                .foregroundStyle(younger ? StrandPalette.statusPositive : StrandPalette.statusWarning)
+                        }
+                        Spacer(minLength: 0)
+                        if let vo2 = vo2max {
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text("VO₂max").strandOverline()
+                                Text(String(format: "%.0f", vo2))
+                                    .font(StrandFont.number(30))
+                                    .foregroundStyle(StrandPalette.metricCyan)
+                                Text("ml/kg/min")
+                                    .font(StrandFont.footnote)
+                                    .foregroundStyle(StrandPalette.textTertiary)
+                                Text("\(String(localized: "On-device")) · \(vo2MaxEstimatorDisplayName(vo2maxEstimator))")
+                                    .font(StrandFont.footnote)
+                                    .foregroundStyle(StrandPalette.textTertiary)
+                            }
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(StrandPalette.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(LiquidPressStyle())
+                .accessibilityLabel("Fitness Age trend")
+                .accessibilityValue(ageDeltaLine(years: years, younger: younger, bound: bound))
             }
-            .buttonStyle(LiquidPressStyle())
-            .accessibilityElement(children: .ignore)
-            // The spoken label carries the bound too, so a screen reader is not told a floored reading is exact.
-            .accessibilityLabel("Fitness Age \(bound)\(shown), \(ageDeltaLine(years: years, younger: younger, bound: bound)). Tap to see the trend.")
 
             // At a bound the age has stopped carrying information: every model output past the end of
             // the scale banks as the same number, so someone still improving sees nothing move (#2184).
@@ -1015,6 +1010,7 @@ private struct FitnessAgeSection: View {
         let faPts = await repo.exploreSeries(key: "fitness_age", source: "my-whoop")
         let vo2Resolution = await repo.resolvedSeries(key: "vo2max_est", source: "my-whoop")
         fitnessAge = faPts.last?.value
+        orbVitality = (await repo.exploreSeries(key: "vitality", source: "my-whoop")).last?.value
         if let latest = vo2Resolution.points.last {
             vo2max = latest.value
             let tag = await repo.scoreProvenanceTag(
@@ -1025,6 +1021,152 @@ private struct FitnessAgeSection: View {
             vo2maxEstimator = nil
         }
         loaded = true
+    }
+}
+
+struct HealthspanSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var repo: Repository
+    @State private var bodyAge: Double?
+    @State private var vitality: Double?
+    @State private var loaded = false
+
+    #if DEBUG && os(macOS)
+    @State private var comparing = false
+    #endif
+
+    var body: some View {
+        VStack(spacing: NoopMetrics.space5) {
+            Text("Healthspan")
+                .font(StrandFont.title2)
+                .accessibilityAddTraits(.isHeader)
+            #if DEBUG && os(macOS)
+            if comparing {
+                HStack(spacing: NoopMetrics.space5) {
+                    demoOrb("Good", vitality: 88)
+                    demoOrb("Medium", vitality: 58)
+                    demoOrb("Low", vitality: 25)
+                }
+            } else {
+                ageDisplay
+            }
+            if AppleDemoSeeder.requested {
+                Button(comparing ? "Back to WHOOPIE Age" : "Compare demo states") {
+                    comparing.toggle()
+                }
+            }
+            #else
+            ageDisplay
+            #endif
+        }
+        .padding(.horizontal, NoopMetrics.space5)
+        .padding(.vertical, 40)
+        .frame(minWidth: 300)
+        #if DEBUG && os(macOS)
+        .frame(width: comparing ? 790 : 440)
+        .frame(minHeight: 390)
+        #elseif os(macOS)
+        .frame(width: 440)
+        .frame(minHeight: 390)
+        #else
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
+        #if os(iOS)
+        .background { WhoopieBackground() }
+        #else
+        .background(StrandPalette.surfaceBase)
+        #endif
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .accessibilityLabel("Close Healthspan")
+            .padding(NoopMetrics.space2)
+        }
+        .task(id: repo.refreshSeq) {
+            async let ages = repo.exploreSeries(key: "body_age", source: "my-whoop")
+            async let scores = repo.exploreSeries(key: "vitality", source: "my-whoop")
+            bodyAge = await ages.last?.value
+            vitality = await scores.last?.value
+            loaded = true
+        }
+    }
+
+    private var ageDisplay: some View {
+        VStack(spacing: NoopMetrics.space3) {
+            AgeOrb(diameter: 250, vitality: vitality) {
+                VStack(spacing: NoopMetrics.space1) {
+                    if let bodyAge {
+                        Text(bodyAge.formatted(.number.precision(.fractionLength(1))))
+                            .font(StrandFont.rounded(52))
+                            .monospacedDigit()
+                    } else if loaded {
+                        Text("—").font(StrandFont.rounded(52))
+                    } else {
+                        ProgressView().tint(.white)
+                    }
+                    Text("WHOOPIE Age").strandOverline()
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if let vitality {
+                Text("Weekly Vitality \(Int(vitality.rounded()))/100")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+            }
+            if bodyAge == nil && loaded {
+                Text("WHOOPIE Age needs more history.")
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+            }
+        }
+    }
+
+    #if DEBUG && os(macOS)
+    private func demoOrb(_ label: LocalizedStringKey, vitality: Int) -> some View {
+        VStack(spacing: NoopMetrics.space2) {
+            AgeOrb(diameter: 210, vitality: Double(vitality)) {
+                Text("\(vitality)").font(StrandFont.rounded(44)).monospacedDigit()
+            }
+            Text(label).font(StrandFont.subhead)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Synthetic Vitality score out of 100")
+    }
+    #endif
+}
+
+struct AgeOrb<Center: View>: View {
+    let diameter: CGFloat
+    let vitality: Double?
+    @ViewBuilder let center: () -> Center
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject private var motion = NoopMotionState.shared
+    private var level: Int {
+        guard let vitality else { return 0 }
+        return vitality >= 75 ? 3 : vitality >= 45 ? 2 : 1
+    }
+
+    var body: some View {
+        ZStack {
+            LivingOrbView(level: level, playing: !motion.poseStill(reduceMotion) && scenePhase == .active)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .mask(RadialGradient(colors: [.white, .clear], center: .center,
+                                     startRadius: diameter * 0.405, endRadius: diameter * 0.5))
+            center()
+                .foregroundStyle(.white)
+        }
+        .frame(width: diameter, height: diameter)
+        .contentShape(Circle())
     }
 }
 

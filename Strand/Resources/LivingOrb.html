@@ -1,0 +1,751 @@
+<!doctype html>
+<!-- Living-Orb b4178fd9, music/aura.mjs and music/filaments.mjs. See NOTICE. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+html, body { background:transparent; }
+body { margin:0; height:100vh; overflow:hidden; }
+canvas { position:absolute; inset:0; width:100%; height:100%; }
+</style>
+<canvas id="aura"></canvas><canvas id="orb"></canvas>
+<script>
+const level = __LEVEL__;
+let enabled = __PLAYING__;
+// Healthspan tiers followed by the daily sleep, recovery and strain profiles.
+const [palette, warp, speed, offset] = [
+  [[165,175,195], 0, 1, 0],
+  [[360,44,48], .34, 1, 0],
+  [[335,240,25], .115, 1, 0],
+  [[15,295,160], 0, 1, 0],
+  [[155,142,365], .015, .64, 3],
+  [[24,315,197], 0, 1, 11],
+  [[390,57,116], .105, 1.3, 19],
+][level];
+{
+// The hero and its surrounding fragments share one clock. Only particles that
+// finish a flight on this frame count toward growing or repairing the weave.
+const TAU = Math.PI * 2;
+function createAura(auraCanvas, orbCanvas) {
+  const ctx = auraCanvas.getContext('2d');
+  const pieces = [];
+  let seed = 723, width, height, cx, cy, radius, capacity, pull = 1, bulk = 1;
+  const random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  function resize() {
+    const bounds = auraCanvas.getBoundingClientRect();
+    const orb = orbCanvas.getBoundingClientRect();
+    width = bounds.width;
+    height = bounds.height;
+    cx = orb.left - bounds.left + orb.width / 2;
+    cy = orb.top - bounds.top + orb.height / 2;
+    radius = orb.width * .365;
+    const scale = Math.min(1.25, window.devicePixelRatio);
+    auraCanvas.width = Math.round(width * scale);
+    auraCanvas.height = Math.round(height * scale);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    capacity = Math.max(6, Math.min(19, Math.round(width * height / 65000)));
+    for (const piece of pieces) for (const dot of piece.dots) {
+      if (dot.target) dot.target.reserved = false;
+    }
+    pieces.length = 0;
+  }
+
+  function spawn(age) {
+    let x, y, distance;
+    for (let i = 0; i < 24; i++) {
+      x = 40 + random() * (width - 80);
+      y = 18 + random() * (height - 36);
+      distance = Math.hypot(x - cx, y - cy);
+      if (distance < 1.27 * radius) continue;
+      if (pieces.some(p => Math.abs(x - p.x) < 86 && Math.abs(y - p.y) < 40)) continue;
+      break;
+    }
+    // A loose cloud of sparks, never letters, numerals, or symbols.
+    const spread = 9 + 13 * random();
+    const count = 55 + Math.floor(random() * 75);
+    const tilt = TAU * random();
+    const cos = Math.cos(tilt), sin = Math.sin(tilt);
+    const points = Array.from({ length: count }, () => {
+      const angle = TAU * random(), distance = spread * Math.sqrt(random());
+      const along = Math.cos(angle) * distance, across = Math.sin(angle) * distance * .48;
+      return [cos * along - sin * across, sin * along + cos * across];
+    });
+    const bearing = Math.atan2(y - cy, x - cx);
+    const twist = (random() - .5) * .65;
+    const dots = points.map(([dx, dy]) => {
+      const angle = bearing + twist + (random() - .5) * 1.8;
+      const depth = .55 + .42 * random();
+      return {
+        dx, dy, target: null, tx: Math.cos(angle) * depth, ty: Math.sin(angle) * depth,
+        start: 2.4 + random() * 1.12, duration: .85 + random() * .95,
+        lastX: 0, lastY: 0,
+        arc: twist * .8 + (random() - .5) * .29, phase: TAU * random(),
+      };
+    });
+    pieces.push({ x, y, age, distance, bearing, twist, dots, color: random() < .28 ? '#ffbcac' : '#b3ceff' });
+  }
+
+  function draw(dt, progress, stress, swarm) {
+    if (!width) resize();
+    if (!width || !height || !radius) return 0;
+    const growing = progress < 1;
+    const activity = Math.max(growing ? 1 : 0, stress);
+    pull += ((growing ? 1 : .38) + stress * 2.7 - pull) * (1 - Math.exp(-dt * 3));
+    const wanted = Math.ceil(capacity * (.36 + .64 * activity + .54 * stress));
+    if (!pieces.length) {
+      for (let i = 0; i < wanted; i++) spawn(3.6 * i / wanted);
+    } else if (pieces.length < wanted && random() < dt * pull * capacity * .44) spawn(0);
+
+    ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, width, height);
+    ctx.clip('evenodd');
+    let landed = 0;
+    const surface = radius * bulk * (.3 + .7 * progress);
+    for (let i = pieces.length - 1; i >= 0; i--) {
+      const piece = pieces[i];
+      const before = piece.age;
+      piece.age += dt * pull;
+      const travel = Math.min(1, piece.age / 2.4);
+      const direction = piece.bearing + travel * piece.twist;
+      const distance = piece.distance + (surface * 1.34 - piece.distance) * travel * .74;
+      piece.x = cx + Math.cos(direction) * distance;
+      piece.y = cy + Math.sin(direction) * distance;
+      const gather = Math.min(1, piece.age / .84);
+      const scatter = (1 - gather) ** 3 * 42;
+      ctx.fillStyle = piece.color;
+      ctx.strokeStyle = piece.color;
+      ctx.lineWidth = 1;
+      for (const dot of piece.dots) {
+        // A flinch draws existing pieces in sooner. Linger briefly before
+        // releasing the first sparks so the body has time to recoil.
+        if (swarm.shock > .45 && before < dot.start && dot.start > before + 1.2) {
+          dot.start = before + .21 + .15 * dot.phase;
+        }
+        const start = dot.start;
+        if (piece.age >= start + dot.duration) {
+          if (before < start + dot.duration) {
+            if (dot.target) swarm.land(dot.target);
+            dot.target = null;
+            landed++;
+          }
+          continue;
+        }
+        const u = Math.max(0, (piece.age - start) / dot.duration);
+        // Each departing dot chooses one specific moving home. A new swipe
+        // cannot redirect a fragment already on its way to an older injury.
+        if (u > 0 && before <= start && stress > 0) dot.target = swarm.claim();
+        const drift = dot.phase + piece.age;
+        const x = piece.x + dot.dx + Math.cos(drift) * (scatter + .35);
+        const y = piece.y + dot.dy + Math.sin(drift) * (scatter + .35);
+        const dx = cx + (dot.target ? dot.target.homeX * radius : dot.tx * surface) - x;
+        const dy = cy + (dot.target ? dot.target.homeY * radius : dot.ty * surface) - y;
+        const arc = Math.sin(u * Math.PI) * dot.arc;
+        const fade = gather * (.22 + .31 * activity + u * .38) * (.83 + .17 * Math.cos(drift * 2));
+        const size = 1.18 + u * (dot.target ? 1.13 : .45);
+        const f = u*u*(2 - u);
+        const px = x + dx * f - dy * arc, py = y + dy * f + dx * arc;
+        if (dot.target && dot.lastX) {
+          // Short, fading traces make the direction of regeneration visible.
+          ctx.globalAlpha = .34 * Math.sin(Math.PI * u);
+          ctx.beginPath();
+          ctx.moveTo(dot.lastX, dot.lastY);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = dot.target ? Math.min(1, fade + .28) : fade;
+        ctx.fillRect(px - size/2, py - size/2, size, size);
+        dot.lastX = px;
+        dot.lastY = py;
+      }
+      if (piece.age >= 5.37) pieces.splice(i, 1);
+    }
+    ctx.restore();
+    return landed;
+  }
+
+  const observer = new ResizeObserver(resize);
+  for (const el of [auraCanvas, orbCanvas]) observer.observe(el);
+  return {
+    draw,
+    followCenter(x, y, scale) { cx = x; cy = y; bulk = scale; },
+    destroy() {
+      observer.disconnect();
+      ctx.clearRect(0, 0, width, height);
+      pieces.length = 0;
+    },
+  };
+}
+
+window.createAura = createAura;
+}
+{
+// Positions and velocities are in units of the adult orb's radius. Adjacent
+// particles share a short piece of the moving strand, never a position or force.
+const TAU = 2 * Math.PI;
+const { sin, cos, abs, min, max, exp } = Math;
+const PARTICLES_PER_SAMPLE = 8;
+const sine = Float32Array.from({ length: 4096 }, (_, i) => sin(i * TAU / 4096));
+
+function randomSequence() {
+  let seed = 411;
+  return () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+function weave(size, random) {
+  const samples = min(175, max(28, Math.round(size * .315 + 19)));
+  const strands = Math.round(samples * .49);
+  const spans = [];
+  let length = 0;
+  for (let i = 0; i < strands; i++) {
+    const v = Math.PI * ((i + .5) / strands - .5);
+    const w = cos(v);
+    const density = Math.ceil(samples * (.16 + w));
+    // Broad strands need more grains, but 128 anchors can already describe
+    // their bends. Interpolate the extra grains between those anchors.
+    const count = min(density, 128);
+    const particles = density * PARTICLES_PER_SAMPLE;
+    const first = length;
+    const start = spans.length;
+    const brightness = .49 + random() ** 3 * 1.05;
+    const fuzz = random() < .37 ? .069 : .009;
+    for (let j = 0; j < count; j++) {
+      const u = TAU * j / count;
+      length = first + Math.round((j + 1) * particles / count);
+      spans.push({
+        end: length,
+        a: w * sin(u), b: sin(v), c: w * cos(u), brightness, fuzz,
+        next: start + (j + 1) % count, x: 0, y: 0, power: 0, tint: 0,
+      });
+    }
+  }
+
+  // Separate, contiguous buffers keep the 190k-point desktop cloud small.
+  const p = { length, visible: new Uint8Array(length), reserved: new Uint8Array(length) };
+  for (const name of ['x', 'y', 'homeX', 'homeY', 'vx', 'vy', 'damage', 'cooldown', 'heat', 'light',
+    'tint', 'power', 'mass', 'seed', 'birth', 'spread', 'drift', 'size', 'offset', 'brightness']) {
+    p[name] = new Float32Array(length);
+  }
+  let first = 0;
+  for (const s of spans) {
+    for (let i = first; i < s.end; i++) {
+      const stray = random() < .085;
+      p.offset[i] = (i - first + random() * .9) / (s.end - first);
+      p.spread[i] = stray ? random() ** 3 * .37 : (random() - .5) * s.fuzz;
+      p.drift[i] = (stray ? .04 : .0025) + random() ** 4 * .019;
+      p.mass[i] = .58 + random() * .92;
+      p.size[i] = .65 + random() ** 4 * .99;
+      p.seed[i] = 4096 * random();
+      p.brightness[i] = .12 + random() ** 4 * 1.48;
+      p.birth[i] = random();
+    }
+    first = s.end;
+  }
+  return { spans, points: p };
+}
+
+// Only the small fraction with incoming fragments needs an object that can be
+// passed to the surrounding glyph animation. Follow its home as the body moves.
+class RepairSite {
+  constructor(points, i) { this.points = points; this.i = i; }
+  get homeX() { return this.points.homeX[this.i]; }
+  get homeY() { return this.points.homeY[this.i]; }
+  get damage() { return this.points.damage[this.i]; }
+  get light() { return this.points.light[this.i]; }
+  get reserved() { return this.points.reserved[this.i]; }
+  set reserved(value) { this.points.reserved[this.i] = +value; }
+}
+
+function stroke(ax, ay, bx, by, radius, elapsed, extent, threshold = 650) {
+  const dx = bx - ax, dy = by - ay;
+  const length = Math.hypot(dx, dy);
+  if (length < .0001 || elapsed > .2) return null;
+  const ux = dx / length, uy = dy / length;
+  const projection = min(length, max(0, -ax*ux - ay*uy));
+  const x = ax + ux * projection, y = ay + uy * projection;
+  if (x*x + y*y > extent * extent) return null;
+  const speed = length * radius / max(.003, elapsed);
+  return speed >= threshold ? { ax, ay, ux, uy, length, x, y, speed } : null;
+}
+
+function createSwarm(size, growth = 1) {
+  const random = randomSequence();
+  const { spans, points: p } = weave(size, random);
+  const wounded = new Uint32Array(p.length);
+  let candidates = 0;
+  let time = offset, breath = 0, pulse = 0, tension = 0, shock = 0;
+  let gazeX = 0, gazeY = 0, headX = 0, headY = 0, phase = 0, attention = 0, busy = 0;
+  let lastX = 1, lastY = 0, pursuit = 0, attackAge = 10, aggression = 0;
+  let damageRatio = 0, population = p.length;
+
+  // A stroke is a one-frame impulse. Keeping the closest portion avoids
+  // multiplying the force on high-rate mice and trackpads.
+  function touch(samples) {
+    if (!samples.length) return;
+    let energy = 0, recoilX = 0, recoilY = 0;
+    for (let i = 0; i < p.length; i++) {
+      if (!p.visible[i]) continue;
+      let hit, distance2 = .12, sign = 0;
+      for (let j = 0; j < samples.length; j++) {
+        const s = samples[j];
+        const rx = p.x[i] - s.ax, ry = p.y[i] - s.ay;
+        const along = min(s.length, max(0, rx*s.ux + ry*s.uy));
+        const dx = rx - along*s.ux, dy = ry - along*s.uy;
+        const d2 = dx*dx + dy*dy;
+        if (d2 >= distance2) continue;
+        distance2 = d2;
+        sign = ry*s.ux - rx*s.uy;
+        hit = s;
+      }
+      if (!hit) continue;
+      const { ux, uy, speed } = hit;
+      const speedFactor = min(1, max(0, (speed - 540) / 1050));
+      const reach = (.082 + .071 * speedFactor) * (.65 + .47 * p.mass[i]);
+      const weight = exp(-distance2 / (reach*reach)) / p.mass[i];
+      if (weight < .006) continue;
+      const seed = p.seed[i] | 0;
+      if (speed < 650 || hit.tap) {
+        const flow = hit.tap ? .85 : min(.63, hit.length * 6);
+        p.vx[i] += (ux + .7 * sine[seed]) * flow * weight;
+        p.vy[i] += (uy + .7 * sine[(seed+1024)&4095]) * flow * weight;
+        p.light[i] = max(p.light[i], .26 * weight);
+        continue;
+      }
+      if (p.cooldown[i] > 0) continue;
+      const force = weight * (.45 + .6 * speedFactor);
+      const across = Math.tanh(sign * 22 + (random() - .5) * 1.75);
+      const scatter = (across * (2.4 + random() * 3.2) + sine[seed] * 1.7) * force;
+      const carry = (.12 + random() * 1.64) * force;
+      p.vx[i] += ux * carry - uy * scatter;
+      p.vy[i] += uy * carry + ux * scatter;
+      p.cooldown[i] = .065 + .065 * random();
+      p.heat[i] = min(1, p.heat[i] + force * 1.68);
+      p.damage[i] = min(1, p.damage[i] + force * (.91 + random() * .78));
+      energy += force;
+      recoilX += ux * force;
+      recoilY += uy * force;
+    }
+    const strength = min(1, energy * 10 / max(1, population));
+    if (!strength) return;
+    shock = min(1, shock + strength);
+    tension = min(1, tension + strength * .99);
+    if (shock > .12 && attackAge > .28) attackAge = 0;
+    if (strength > .015) {
+      const norm = Math.hypot(recoilX, recoilY) || 1;
+      lastX = recoilX / norm;
+      lastY = recoilY / norm;
+    }
+  }
+
+  function claim() {
+    while (candidates) {
+      const n = Math.floor(random() * candidates);
+      const i = wounded[n];
+      wounded[n] = wounded[--candidates];
+      if (p.reserved[i] || p.damage[i] < .12) continue;
+      p.reserved[i] = 1;
+      return new RepairSite(p, i);
+    }
+    return null;
+  }
+  function land(site) {
+    if (!site.reserved || site.points !== p) return;
+    const i = site.i;
+    p.reserved[i] = p.damage[i] = p.heat[i] = p.cooldown[i] = 0;
+    p.light[i] = 1;
+    p.vx[i] *= .25;
+    p.vy[i] *= .25;
+    tension = max(0, tension - 1.4 / p.length);
+  }
+
+  function advance(dt, state = {}) {
+    const { lookX = 0, lookY = 0, listening = false, working = false, flash = 0 } = state;
+    const focus = 1 - exp(-dt * 2.8);
+    attention += (+listening - attention) * focus;
+    busy += (+working - busy) * focus;
+    phase += ((state.phase ?? 0) - phase) * (dt ? 1 - exp(-dt * 1.9) : 1);
+
+    // Coil away from a hit, fix on the pointer, then strike in short bursts.
+    // The first lunge is strongest. A fresh injury restarts the response.
+    attackAge += dt;
+    shock *= exp(-dt * 4.6);
+    tension *= exp(-dt / 3.65);
+    const threat = min(1, max(0, (max(tension, damageRatio) - .15) * 1.63, state.intent ?? 0));
+    aggression += (threat - aggression) * (1 - exp(-dt * (threat > aggression ? 11 : 2.8)));
+    const distance = Math.hypot(lookX, lookY);
+    const tx = distance > .09 ? lookX / distance : lastX;
+    const ty = distance > .09 ? lookY / distance : lastY;
+    const tracking = 1 - exp(-dt * (3 + 12 * aggression));
+    swarm.directionX += (tx - swarm.directionX) * tracking;
+    swarm.directionY += (ty - swarm.directionY) * tracking;
+    const dx = swarm.directionX, dy = swarm.directionY;
+    const beatTime = attackAge % 1.54;
+    const windup = min(1, max(0, (beatTime - .13) / .19));
+    const attack = aggression * windup * exp(-max(0, beatTime - .38) * 4.5);
+    pursuit += (attack - pursuit) * (1 - exp(-dt * 19));
+    swarm.attack = attack;
+    swarm.anger = aggression;
+
+    time += dt * (1 + .32 * busy + .34 * aggression);
+    const doze = state.doze ?? 0;
+    swarm.warm = state.warm ?? 0;
+    breath += dt * (1.24 + 3.1 * tension + .09 * sin(time * 1.41)) * (1 - .48 * doze);
+    pulse += dt * (4.8 + 6.3 * tension);
+    const watch = .82 / Math.sqrt(1 + lookX*lookX + lookY*lookY);
+    gazeX += (lookX * watch - gazeX) * focus;
+    gazeY += (lookY * watch - gazeY) * focus;
+    const recoil = 1 - exp(-dt * (9 + 12 * aggression));
+    const reach = .21 * pursuit + .035 * aggression - .19 * shock;
+    headX += (.061 * gazeX + .016 * sin(time * .9) + reach * dx - headX) * recoil;
+    headY += (.061 * gazeY + .026 * sin(time * .65) + reach * dy - headY) * recoil;
+    const roll = -.54 + .18 * sin(time * .29) + .21 * gazeX + phase * .25;
+    const a = cos(roll), b = sin(roll);
+    const pitch = .31 * gazeY + .1 * sin(time * .63);
+    const yaw = -.33 * gazeX + .13 * sin(time * .52);
+    const t = time * .38 + phase * 1.35;
+    const growth = state.growth ?? 1;
+    const inhale = sin(breath) * (.038 + .028 * doze) + sin(breath * 2 + .5) * .009;
+    const beat = (.5 + .5 * cos(pulse)) ** 5;
+    const radius = (.3 + .7 * growth) * (state.bulk ?? 1) * (1 + inhale - .15 * shock - .066 * aggression + .044 * attention - .1 * doze);
+    const band = 1.3 * sin(time * 1.15);
+    const light = 1 + 2 * inhale + .28 * flash + (.11 + .22 * aggression) * beat;
+    const armed = aggression > .01;
+    // Project the guide curve once per span, then interpolate along it. The
+    // slow 3-D deformation is shared, the particle integration below is not.
+    for (const s of spans) {
+      const { a: x, b: y, c: z } = s;
+      const wave = sin(3.7*x + 2.8*z + t) * cos(3.1*y - t*.6) + .44*sin(6*y + 3*z - t);
+      const ripple = sin(5*x - 3*y + 2*z + wave + t*.5);
+      const bend = .34 * wave + .14 * ripple + pitch;
+      const v = y * cos(bend) + z * sin(bend);
+      const depth = z * cos(bend) - y * sin(bend);
+      const turn = .22 * sin(4*y + t) + yaw;
+      const u = x * cos(turn) - depth * sin(turn);
+      let scale = radius * (.94 + .045 * wave + .022 * ripple);
+      const rx = u*a - v*b, ry = u*b + v*a;
+      // Bend the strand anchors, keeping each grain attached to its strand.
+      if (warp) {
+        const theta = Math.atan2(ry, rx);
+        const folds = .54*sin(3*theta + time) + .34*cos(5*theta - time*.83)
+                    + .24*sin(7*theta + time*1.35);
+        scale *= 1 + warp * (folds - .27);
+      }
+      let spike = 0;
+      if (armed) {
+        // The silhouette bristles on impact. Crests on the facing side stand
+        // taller, pulling into pointed tufts when the orb surges forward.
+        const facing = rx*dx + ry*dy;
+        const angle = Math.atan2(ry, rx);
+        const crest = .5 + .5 * sin(19*angle + .7*wave + 1.5*sin(5*angle + time*2.3) + time*3);
+        const peak = crest * crest * crest;
+        spike = peak * peak * aggression * (.54 + .3*facing + .17*sin(angle * 8 - time * 4));
+        scale *= 1 + .24 * spike + .025 * aggression * sin(9*x - 7*y + 12*time);
+      }
+      s.x = rx * scale;
+      s.y = ry * scale;
+      s.power = light * s.brightness * (.8 + .4*depth) * (1 + .36*ripple + .5*spike);
+      s.tint = max(0, min(1, (.52*x - .50*y + .33*z + .38*wave - .08) * 1.6 + .46*spike));
+    }
+    integrate(dt, growth, band);
+  }
+
+  function integrate(dt, growth, band) {
+    const steps = max(1, Math.ceil(dt / .034)), h = dt / steps;
+    const cool = exp(-dt * 1.45), fade = exp(-dt * 3.5);
+    const limit = growth * growth;
+    const clock = time * 645;
+    const rigidity = 116 + 150 * aggression;
+    const damp = 17 + 7 * aggression;
+    const { x, y, vx, vy, homeX, homeY, offset, mass, spread, drift, seed, visible, damage, heat, light, cooldown } = p;
+    let hurt = 0, i = 0;
+    candidates = 0;
+    population = 0;
+    for (const s of spans) {
+      const next = spans[s.next];
+      const sx = s.x, sy = s.y, dx = next.x - sx, dy = next.y - sy;
+      for (; i < s.end; i++) {
+        if (p.birth[i] >= limit) { visible[i] = 0; continue; }
+        population++;
+        const m = mass[i], q = offset[i];
+        const tick = seed[i] + clock*m;
+        const sway = sine[tick & 4095], swayY = sine[(tick*1.28 + 1024) & 4095];
+        const scale = 1 + spread[i] + drift[i] * sway;
+        const ax = homeX[i] = (sx + dx*q) * scale + drift[i] * swayY + headX;
+        const ay = homeY[i] = (sy + dy*q) * scale + drift[i] * sway + headY;
+        if (!dt || !visible[i]) {
+          x[i] = ax;
+          y[i] = ay;
+          if (dt) light[i] = .33;
+          visible[i] = 1;
+        }
+        let loose = damage[i];
+        if (loose > 0) {
+          loose = damage[i] = max(p.reserved[i] ? .12 : 0, loose - dt * (.053 + .036 * m));
+          cooldown[i] = loose ? max(0, cooldown[i] - dt) : 0;
+          heat[i] = loose ? heat[i] * cool : 0;
+          if (loose >= .12 && !p.reserved[i] && !cooldown[i]) wounded[candidates++] = i;
+          hurt += loose;
+        }
+        const grip = 1 - loose;
+        const invMass = 1 / m;
+        const spring = (1.7 + rigidity * grip * grip * grip) * invMass;
+        const damping = damp * invMass * (1 - .73 * loose);
+        const curl = loose * (.5 + heat[i]) * 1.17;
+        let px = x[i], py = y[i], speedX = vx[i], speedY = vy[i];
+        for (let j = 0; j < steps; j++) {
+          const gx = ax - px, gy = ay - py;
+          speedX += (spring * gx - damping * speedX + curl * (sway - gy * 2)) * h;
+          speedY += (spring * gy - damping * speedY + curl * (swayY + gx * 2)) * h;
+          px += speedX * h;
+          py += speedY * h;
+        }
+        x[i] = px; y[i] = py; vx[i] = speedX; vy[i] = speedY;
+        const sweep = busy ? busy * max(0, 1 - abs(px + .24 * py - band) * 3.2) : 0;
+        if (light[i] > 0) light[i] *= fade;
+        p.power[i] = s.power * p.brightness[i] * (1 + .52*sweep + .75*heat[i] + .13*sway)
+          * (1 - .93*loose*(1 - heat[i]));
+        p.tint[i] = min(1, s.tint + .62*loose);
+      }
+    }
+    damageRatio = min(1, hurt * 6 / max(1, population));
+    swarm.hurt = max(tension, damageRatio);
+    swarm.shock = shock;
+  }
+  const swarm = { points: p, advance, touch, claim, land, hurt: 0, shock: 0, anger: 0, attack: 0,
+    directionX: 0, directionY: 0 };
+  advance(0, { growth });
+  return swarm;
+}
+
+
+function deposit(data, i, weight, r, g, b) {
+  data[i] += r * weight;
+  data[i+1] += g * weight;
+  data[i+2] += b * weight;
+
+}
+
+// Share a small particle's light between its four nearest pixels so that even
+// the faintest grains glide continuously. Use a wider kernel for bright sparks.
+function dot(frame, x, y, radius, r, g, b) {
+  const { data, width } = frame;
+  const margin = max(1, radius);
+  if (x < margin || y < margin || x >= width-margin || y >= width-margin) return;
+  if (radius < 1.65) {
+    const px = x | 0, py = y | 0;
+    const u = x - px, v = y - py;
+    const energy = 1.05 * radius * radius;
+    const i = (py * width + px) * 4, j = i + width * 4;
+    deposit(data, i, energy * (1-u) * (1-v), r, g, b);
+    deposit(data, i+4, energy * u * (1-v), r, g, b);
+    deposit(data, j, energy * (1-u) * v, r, g, b);
+    deposit(data, j+4, energy * u * v, r, g, b);
+    return;
+  }
+  const inv = 1 / (radius * radius);
+  for (let py = Math.ceil(y - radius); py <= y + radius; py++) {
+    const dy = py - y;
+    const row = py * width;
+    for (let px = Math.ceil(x - radius); px <= x + radius; px++) {
+      const dx = px - x;
+      const f = 1 - (dx*dx + dy*dy) * inv;
+      if (f <= 0) continue;
+      deposit(data, (row + px) * 4, f*f, r, g, b);
+    }
+  }
+}
+
+function paint(frame, swarm, scale) {
+  const unit = frame.width * .365, mid = frame.width / 2;
+  const p = swarm.points, anger = swarm.anger;
+  const intensityScale = (level >= 4 ? .64 : .49) + .085 * anger;
+  const [redBase, greenBase, blueBase] = palette;
+  const redTint = (340 - redBase) * (level >= 4 ? .4 : .65);
+  const blueTint = (blueBase - 240) * .55;
+  frame.data.fill(0);
+  for (let i = 0; i < p.length; i++) {
+    if (!p.visible[i]) continue;
+    const x = p.x[i], y = p.y[i];
+    const edge = min(1, max(0, (1.36 - max(abs(x), abs(y))) * 7));
+    const glow = p.light[i], tint = p.tint[i], heat = p.heat[i];
+    const intensity = edge * (intensityScale * p.power[i] + glow * .84);
+    const red = (redBase + redTint*tint + 64*heat + 80*glow) * intensity;
+    const green = (greenBase + (40 + 48*anger)*tint - 48*heat + 76*glow) * intensity;
+    const blue = (blueBase - blueTint*tint + 61*heat + 155*glow) * intensity;
+    const size = scale * (.84 * p.size[i] + .18 * heat + .37 * glow);
+    dot(frame, mid + x * unit, mid + y * unit, size, red, green, blue);
+    if (glow > .25) {
+      dot(frame, mid + p.homeX[i] * unit, mid + p.homeY[i] * unit, scale * (1 + glow), 165*glow, 223*glow, 320*glow);
+    }
+  }
+}
+
+function createFilaments(canvas, aura) {
+  const ctx = canvas.getContext('2d');
+  const layer = document.createElement('canvas').getContext('2d');
+  const glow = document.createElement('canvas').getContext('2d');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const path = [];
+  const motion = {
+    lookX: 0, lookY: 0, flash: 0, phase: 0, working: false, listening: false,
+    growth: 1,
+  };
+  let active = true, playing = enabled && !reduced.matches, destroyed = false;
+  let image, swarm, raf, previous = 0, scale = 1, width = 0;
+  let aim = null, onFrame;
+
+  function draw(dt = 0) {
+    if (!image) return;
+    const size = image.width;
+    paint(image, swarm, scale);
+    // Convert accumulated light to straight-alpha pixels. Faint grains
+    // let the app surface show through instead of painting dark squares.
+    const pixels = image.data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const alpha = max(pixels[i], pixels[i+1], pixels[i+2]);
+      if (!alpha) continue;
+      pixels[i+3] = alpha;
+      const gain = 255 / alpha;
+      pixels[i] *= gain;
+      pixels[i+1] *= gain;
+      pixels[i+2] *= gain;
+    }
+    layer.putImageData(image, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+    ctx.globalCompositeOperation = 'lighter';
+    // Bloom is computed at low resolution. Keep the actual points crisp.
+    const n = glow.canvas.width;
+    glow.clearRect(0, 0, n, n);
+    glow.drawImage(layer.canvas, 0, 0, n, n);
+    ctx.globalAlpha = .33;
+    ctx.drawImage(glow.canvas, 0, 0, size, size);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(layer.canvas, 0, 0);
+  }
+
+  function frame(now) {
+    if (!canvas.isConnected) return destroy();
+    if (swarm && now - previous >= (level >= 4 ? 40 : 32)) {
+      const dt = min(.066, speed * (previous ? (now - previous) / 1000 : 1/60));
+      previous = now;
+      onFrame?.(dt);
+      // Touch does not damage the peaceful orb.
+      path.length = 0;
+      motion.flash *= exp(-dt * 2.6);
+      swarm.advance(dt, motion);
+      aura.draw(dt, motion.growth, swarm.hurt, swarm);
+      draw(dt);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  function sync() {
+    cancelAnimationFrame(raf);
+    previous = 0;
+    path.length = 0;
+    if (!destroyed && active && playing && !document.hidden) raf = requestAnimationFrame(frame);
+  }
+  function resize() {
+    const w = canvas.getBoundingClientRect().width;
+    if (!w) return;
+    // Keep subpixel grains crisp without multiplying the cost of a large
+    // canvas on high-density displays. This never changes the population.
+    const size = min(780, Math.round(w * min(devicePixelRatio, 1.3)));
+    if (size === image?.width) return;
+    width = w;
+    canvas.width = canvas.height = layer.canvas.width = layer.canvas.height = size;
+    glow.canvas.width = glow.canvas.height = max(12, Math.round(size / 4));
+    image = layer.createImageData(size, size);
+    scale = max(.89, size / w * min(1.45, .85 + w / 1800));
+    swarm = createSwarm(w, motion.growth);
+    swarm.advance(0, motion);
+    draw();
+  }
+  const resizeObserver = new ResizeObserver(resize);
+  const visibility = new IntersectionObserver(entries => {
+    if (!canvas.isConnected) return destroy();
+    active = entries[0].isIntersecting;
+    sync();
+  });
+
+  function follow(event) {
+    if (!active || !playing || !swarm) return;
+    const box = canvas.getBoundingClientRect();
+    if (!box.width) return;
+    const radius = box.width * .365;
+    const extent = (.3 + .7 * motion.growth) * (motion.bulk ?? 1) + .22 * swarm.anger;
+    const samples = event.getCoalescedEvents?.();
+    for (const sample of samples?.length ? samples : [event]) {
+      const x = (sample.clientX - box.left - box.width/2) / radius;
+      const y = (sample.clientY - box.top - box.height/2) / radius;
+      if (event.type === 'pointerdown' && x*x + y*y < extent*extent) {
+        path.push({ ax: x, ay: y, ux: -.2, uy: -.3, length: 0, speed: 0, tap: true });
+      } else if (aim && aim.id === sample.pointerId) {
+        const dt = (sample.timeStamp - aim.at) / 1000;
+        const s = stroke(aim.x, aim.y, x, y, radius, dt, extent, 0);
+        if (s) path.push(s);
+      }
+      aim = { x, y, at: sample.timeStamp, id: sample.pointerId };
+      motion.lookX = x;
+      motion.lookY = y;
+    }
+  }
+  const leave = () => { aim = null; motion.lookX = motion.lookY = 0; };
+  const release = event => { if (event.pointerType !== 'mouse') leave(); };
+  const tracking = new AbortController();
+  const options = { passive: true, signal: tracking.signal };
+  window.addEventListener('pointermove', follow, options);
+  window.addEventListener('pointerdown', follow, options);
+  window.addEventListener('pointerup', release, options);
+  window.addEventListener('pointercancel', leave, options);
+  window.addEventListener('blur', leave, options);
+  document.documentElement.addEventListener('pointerleave', leave, options);
+  reduced.addEventListener('change', () => {
+    playing = enabled && !reduced.matches;
+    if (reduced.matches) {
+      motion.growth = 1;
+      leave();
+      image = null;
+      resize();
+    }
+    sync();
+  }, options);
+  document.addEventListener('visibilitychange', sync, options);
+  resizeObserver.observe(canvas);
+  visibility.observe(canvas);
+  resize();
+
+  function destroy() {
+    destroyed = true;
+    cancelAnimationFrame(raf);
+    resizeObserver.disconnect();
+    visibility.disconnect();
+    tracking.abort();
+    aura?.destroy();
+  }
+  return {
+    setPlaying(value) { enabled = value; playing = enabled && !reduced.matches; sync(); },
+    setFrameListener(listener) { onFrame = listener; },
+    setLife(animal) {
+      motion.doze = animal.doze; motion.warm = animal.warmth; motion.intent = 0;
+      motion.bulk = animal.visibleBulk;
+      if (animal.mood === 'stalk' || animal.mood === 'charge' || !aim) {
+        motion.lookX = (animal.tx - animal.x) / 85;
+        motion.lookY = (animal.ty - animal.y) / 85;
+      }
+    },
+    destroy,
+  };
+}
+
+const canvas = document.getElementById('orb');
+window.livingOrb = createFilaments(canvas, window.createAura(document.getElementById('aura'), canvas));
+}
+</script>

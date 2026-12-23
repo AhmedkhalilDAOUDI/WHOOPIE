@@ -477,6 +477,11 @@ private struct BreathingContent: View {
             let maxDiameter = min(geo.size.width, geo.size.height)
             // The breath ring — the resting track the vessel breathes within. Crisp 1px stroke, no glow.
             ZStack {
+                #if os(iOS)
+                WhoopieParticleView(metric: .sleep)
+                    .frame(width: maxDiameter, height: maxDiameter)
+                    .scaleEffect(reduceMotion ? 1 : 0.73 + 0.27 * orbProgress)
+                #else
                 Circle()
                     .strokeBorder(StrandPalette.restColor.opacity(0.28), lineWidth: 1)
                     .frame(width: maxDiameter, height: maxDiameter)
@@ -489,6 +494,7 @@ private struct BreathingContent: View {
                 LiquidVessel(value: orbProgress, tint: StrandPalette.restColor, animated: running)
                     .frame(width: maxDiameter, height: maxDiameter)
 
+                #endif
                 VStack(spacing: 2) {
                     if let bpm = model.bpm {
                         CountUpText(value: Double(bpm),
