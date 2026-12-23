@@ -55545,66 +55545,66 @@
         }
       }
     },
-    "NOOP %@ is available": {
+    "WHOOPIE %@ is available": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP %@ ist verfügbar"
+            "value": "WHOOPIE %@ ist verfügbar"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP %@ is available"
+            "value": "WHOOPIE %@ is available"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP %@ ya está disponible"
+            "value": "WHOOPIE %@ ya está disponible"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP %@ est disponible"
+            "value": "WHOOPIE %@ est disponible"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP %@ è disponibile"
+            "value": "WHOOPIE %@ è disponibile"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP %@ jest dostępny"
+            "value": "WHOOPIE %@ jest dostępny"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O NOOP %@ está disponível"
+            "value": "O WHOOPIE %@ está disponível"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Доступна версия NOOP %@"
+            "value": "Доступна версия WHOOPIE %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP %@ 可用"
+            "value": "WHOOPIE %@ 可用"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP %@ 可用"
+            "value": "WHOOPIE %@ 可用"
           }
         }
       }
@@ -55673,70 +55673,8 @@
         }
       }
     },
-    "AltStore or SideStore can install it for you automatically if you added NOOP's source; a direct .ipa still has to be signed on your device.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AltStore oder SideStore installieren es automatisch für dich, wenn du NOOPs Quelle hinzugefügt hast; eine direkte .ipa muss weiterhin auf deinem Gerät signiert werden."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AltStore or SideStore can install it for you automatically if you added NOOP's source; a direct .ipa still has to be signed on your device."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AltStore o SideStore pueden instalarla automáticamente si añadiste la fuente de NOOP; un .ipa directo aún debe firmarse en tu dispositivo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AltStore ou SideStore peuvent l'installer automatiquement si vous avez ajouté la source de NOOP ; un .ipa direct doit toujours être signé sur votre appareil."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AltStore o SideStore possono installarla automaticamente se hai aggiunto la sorgente di NOOP; un .ipa diretto deve comunque essere firmato sul tuo dispositivo."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AltStore lub SideStore zainstalują ją automatycznie, jeśli dodano źródło NOOP; bezpośredni plik .ipa nadal trzeba podpisać na urządzeniu."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O AltStore ou o SideStore podem instalá-la automaticamente se adicionou a fonte do NOOP; um .ipa direto continua a ter de ser assinado no seu dispositivo."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AltStore или SideStore установят её автоматически, если вы добавили источник NOOP; прямой .ipa всё равно нужно подписать на устройстве."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "如果你添加了 NOOP 的源，AltStore 或 SideStore 可以自动为你安装；直接下载的 .ipa 仍需在设备上签名。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "如果你加入了 NOOP 的來源，AltStore 或 SideStore 可以自動為你安裝；直接下載的 .ipa 仍需在裝置上簽名。"
-          }
-        }
-      }
-    },
+    "A direct .ipa has to be signed on your device.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "A direct .ipa has to be signed on your device."}}, "de": {"stringUnit": {"state": "translated", "value": "Eine direkte .ipa muss auf deinem Gerät signiert werden."}}, "es": {"stringUnit": {"state": "translated", "value": "Un .ipa directo debe firmarse en tu dispositivo."}}, "fr": {"stringUnit": {"state": "translated", "value": "Un .ipa direct doit être signé sur votre appareil."}}, "it": {"stringUnit": {"state": "translated", "value": "Un .ipa diretto deve essere firmato sul tuo dispositivo."}}, "pl": {"stringUnit": {"state": "translated", "value": "Bezpośredni plik .ipa trzeba podpisać na urządzeniu."}}, "pt-PT": {"stringUnit": {"state": "translated", "value": "Um .ipa direto tem de ser assinado no seu dispositivo."}}, "ru": {"stringUnit": {"state": "translated", "value": "Прямой .ipa нужно подписать на устройстве."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "直接下载的 .ipa 需在设备上签名。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "直接下載的 .ipa 需在裝置上簽名。"}}}},
+    "No WHOOPIE releases yet.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No WHOOPIE releases yet."}}, "de": {"stringUnit": {"state": "translated", "value": "Noch keine WHOOPIE-Versionen veröffentlicht."}}, "es": {"stringUnit": {"state": "translated", "value": "Aún no hay versiones de WHOOPIE."}}, "fr": {"stringUnit": {"state": "translated", "value": "Aucune version de WHOOPIE pour l'instant."}}, "it": {"stringUnit": {"state": "translated", "value": "Ancora nessuna versione di WHOOPIE."}}, "pl": {"stringUnit": {"state": "translated", "value": "Nie ma jeszcze żadnych wydań WHOOPIE."}}, "pt-PT": {"stringUnit": {"state": "translated", "value": "Ainda não há versões do WHOOPIE."}}, "ru": {"stringUnit": {"state": "translated", "value": "Версий WHOOPIE пока нет."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "WHOOPIE 尚未发布任何版本。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "WHOOPIE 尚未發布任何版本。"}}}},
     "Connected. Finishing the secure pairing handshake…": {
       "localizations": {
         "de": {

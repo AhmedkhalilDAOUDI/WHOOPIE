@@ -2509,6 +2509,10 @@ struct SettingsView: View {
                             Text("You're on the latest (\(v)).")
                                 .font(StrandFont.footnote)
                                 .foregroundStyle(StrandPalette.textSecondary)
+                        } else if case .noReleases = updateChecker.state {
+                            Text("No WHOOPIE releases yet.")
+                                .font(StrandFont.footnote)
+                                .foregroundStyle(StrandPalette.textSecondary)
                         } else if case .failed = updateChecker.state {
                             Text("Couldn't check. Try again.")
                                 .font(StrandFont.footnote)

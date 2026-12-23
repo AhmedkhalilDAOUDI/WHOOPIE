@@ -22,13 +22,15 @@ final class UpdateChecker: ObservableObject {
         case idle
         case checking
         case upToDate(version: String)
+        case noReleases
         case available(version: String, url: URL, notes: String)
         case failed
     }
 
     @Published var state: State = .idle
 
-    private static let endpoint = URL(string: "https://api.github.com/repos/ryanbr/noop/releases/latest")!
+    // WHOOPIE's own releases. NOOP shares the default bundle id, so its builds would replace this app.
+    static let endpoint = URL(string: "https://api.github.com/repos/AhmedkhalilDAOUDI/WHOOPIE/releases/latest")!
 
     /// One release read. Shared by the button and the automatic check (#1659) so there is exactly one
     /// copy of the endpoint, the headers and the parsing — a second copy is how the two would drift into
@@ -39,34 +41,40 @@ final class UpdateChecker: ObservableObject {
         let notes: String
     }
 
-    static func fetchLatest() async -> Release? {
-        do {
-            var req = URLRequest(url: Self.endpoint, timeoutInterval: 12)
-            req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            guard (resp as? HTTPURLResponse)?.statusCode == 200,
-                  let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let tag = json["tag_name"] as? String,
-                  let urlString = json["html_url"] as? String,
-                  let url = URL(string: urlString) else { return nil }
-            let latest = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-            return Release(version: latest, url: url, notes: cleanNotes(json["body"] as? String ?? ""))
-        } catch {
-            return nil
-        }
+    /// nil means GitHub answered that no release is published; a failed read throws.
+    static func fetchLatest() async throws -> Release? {
+        var req = URLRequest(url: Self.endpoint, timeoutInterval: 12)
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        return try parse(status: (resp as? HTTPURLResponse)?.statusCode, data: data)
+    }
+
+    static func parse(status: Int?, data: Data) throws -> Release? {
+        if status == 404 { return nil }
+        guard status == 200,
+              let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tag = json["tag_name"] as? String,
+              let urlString = json["html_url"] as? String,
+              let url = URL(string: urlString) else { throw URLError(.badServerResponse) }
+        let latest = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+        return Release(version: latest, url: url, notes: cleanNotes(json["body"] as? String ?? ""))
     }
 
     func check(currentVersion: String) {
         guard state != .checking else { return }
         state = .checking
         Task {
-            guard let release = await Self.fetchLatest() else {
+            do {
+                guard let release = try await Self.fetchLatest() else {
+                    state = .noReleases
+                    return
+                }
+                state = VersionCheck.isNewer(release.version, than: currentVersion)
+                    ? .available(version: release.version, url: release.url, notes: release.notes)
+                    : .upToDate(version: release.version)
+            } catch {
                 state = .failed
-                return
             }
-            state = VersionCheck.isNewer(release.version, than: currentVersion)
-                ? .available(version: release.version, url: release.url, notes: release.notes)
-                : .upToDate(version: release.version)
         }
     }
 
