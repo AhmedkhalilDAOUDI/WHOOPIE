@@ -1,6 +1,6 @@
-# WHOOPIE for WHOOP 5.0 and MG on iPhone and Mac
+# VITÆ for WHOOP 5.0 and MG on iPhone and Mac
 
-Select **WHOOP 5.0 / MG** before connecting in Live. Check that history sync completes. Live heart rate alone does not establish that overnight records reached WHOOPIE.
+Select **WHOOP 5.0 / MG** before connecting in Live. Check that history sync completes. Live heart rate alone does not establish that overnight records reached VITÆ.
 
 ## What to check after a night
 

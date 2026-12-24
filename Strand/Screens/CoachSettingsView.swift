@@ -120,7 +120,7 @@ struct CoachSettingsView: View {
                     // hard, per session. This toggle is the only place someone is asked to agree to it.
                     // Android says the same sentence (#2033).
                     Text(coach.dataConsent
-                         ? "On: your charge, rest, HRV and workouts are sent to the provider, each workout with its sport, duration, distance and heart rate."
+                         ? "On: your recovery, sleep, HRV and workouts are sent to the provider, each workout with its sport, duration, distance and heart rate."
                          : "Off: the coach answers generally and sends none of your metrics.")
                         .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -279,7 +279,7 @@ struct CoachSettingsView: View {
                     CoachBriefScheduler.setEnabled(on, generateBrief: { await coach.generateBrief() }) { outcome in
                         if outcome == .denied {
                             briefEnabled = false
-                            briefStatus = "Notifications are off for NOOP — enable them in Settings first."
+                            briefStatus = "Notifications are off for VITÆ — enable them in Settings first."
                         }
                     }
                 }
@@ -293,7 +293,7 @@ struct CoachSettingsView: View {
                             .labelsHidden()
                             .accessibilityLabel("Morning brief time")
                     }
-                    Text("At \(Platform.deviceNounPhrase == "Mac" ? "this time" : "or soon after"), WHOOPIE will use your key to generate today's brief. Best-effort: \(Platform.deviceNounPhrase) decides exactly when a backgrounded app wakes.")
+                    Text("At \(Platform.deviceNounPhrase == "Mac" ? "this time" : "or soon after"), VITÆ will use your key to generate today's brief. Best-effort: \(Platform.deviceNounPhrase) decides exactly when a backgrounded app wakes.")
                         .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                     NoopButton(briefGenerating ? "Generating…" : "Generate now", systemImage: "sparkles", kind: .secondary) {

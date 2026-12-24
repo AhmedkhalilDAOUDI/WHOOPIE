@@ -142,11 +142,11 @@ public struct WidgetSnapshot: Codable, Equatable {
     }
 
     public static var placeholder: WidgetSnapshot {
-        // Gallery / pre-publish stand-in: realistic Charge · Effort · Rest on the 0–100 axis so the
+        // Gallery / pre-publish stand-in: realistic Recovery · Strain · Sleep so the
         // three-ring Home Screen layouts (and the large grid) preview with filled arcs, not dashes.
         WidgetSnapshot(recovery: 72, bpm: 58, batteryPct: 84, bonded: true, updated: Date(),
                        effort: 38, rest: 81, hrv: 64, restingHr: 52,
-                       effortDisplay: "38", effortWhoop: false)
+                       effortDisplay: "8.0", effortWhoop: true)
     }
 
     /// Honest runtime state when the app has not published a readable snapshot yet. Unlike

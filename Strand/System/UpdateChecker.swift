@@ -29,7 +29,7 @@ final class UpdateChecker: ObservableObject {
 
     @Published var state: State = .idle
 
-    // WHOOPIE's own releases. NOOP shares the default bundle id, so its builds would replace this app.
+    // VITÆ's own releases. NOOP shares the default bundle id, so its builds would replace this app.
     static let endpoint = URL(string: "https://api.github.com/repos/AhmedkhalilDAOUDI/WHOOPIE/releases/latest")!
 
     /// One release read. Shared by the button and the automatic check (#1659) so there is exactly one

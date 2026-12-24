@@ -5,6 +5,8 @@ import WebKit
 struct LivingOrbView {
     let level: Int
     let playing: Bool
+    /// True once the orb is on screen, false when WebKit drops the page and it has to load again.
+    var onReady: (Bool) -> Void = { _ in }
 
     private static let template: String = {
         guard let url = Bundle.main.url(forResource: "LivingOrb", withExtension: "html"),
@@ -18,9 +20,11 @@ struct LivingOrbView {
     final class Coordinator: NSObject, WKNavigationDelegate {
         var level: Int?
         var playing = false
+        var onReady: (Bool) -> Void = { _ in }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             syncMotion(webView)
+            onReady(true)
         }
 
         func syncMotion(_ view: WKWebView) {
@@ -28,6 +32,7 @@ struct LivingOrbView {
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            onReady(false)
             webView.reload()
         }
     }
@@ -55,6 +60,7 @@ struct LivingOrbView {
         let state = context.coordinator
         let changed = playing != state.playing
         state.playing = playing
+        state.onReady = onReady
         if state.level != level {
             state.level = level
             let html = Self.template.replacingOccurrences(of: "__LEVEL__", with: String(level))

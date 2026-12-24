@@ -36,6 +36,7 @@ struct LiftSessionDetailSheet: View {
     /// Session RPE as stored now. The edit sheet can correct it, and the session load must follow.
     @State private var sessionRpe: Double?
 
+    @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     private var unitSystem: UnitSystem { UnitSystem(rawValue: unitSystemRaw) ?? .metric }
 
@@ -152,8 +153,10 @@ struct LiftSessionDetailSheet: View {
                      sessionLoadText,
                      sessionLoadCaption)
 
-                tile(String(localized: "Effort"),
-                     workout?.strain.map { LiftFormat.trim($0) } ?? "—",
+                tile(String(localized: "Strain"),
+                     workout?.strain.map {
+                         UnitFormatter.effortDisplay($0, scale: UnitPrefs.resolveEffortScale(effortScaleRaw))
+                     } ?? "—",
                      String(localized: "measured from heart rate"))
             }
         }
@@ -420,7 +423,7 @@ struct LiftSessionDetailSheet: View {
     }
 
     private var footnote: some View {
-        Text("Lifting figures are worked out from the sets above. Effort stays measured from heart rate and is never derived from weights and reps.")
+        Text("Lifting figures are worked out from the sets above. Strain stays measured from heart rate and is never derived from weights and reps.")
             .font(StrandFont.footnote)
             .foregroundStyle(StrandPalette.textTertiary)
             .fixedSize(horizontal: false, vertical: true)

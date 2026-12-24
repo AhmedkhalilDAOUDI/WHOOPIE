@@ -24,7 +24,7 @@ final class DoseResponseEngineTests: XCTestCase {
         XCTAssertTrue(r.priorDominated)
         XCTAssertFalse(r.contradictsPrior)
         XCTAssertEqual(r.confidence, .calibrating)
-        XCTAssertEqual(r.outcome, "Charge")
+        XCTAssertEqual(r.outcome, "Recovery")
     }
 
     // MARK: - shrinkage weight w = n/(n+k) is exact at the boundary n = k
@@ -169,7 +169,7 @@ final class DoseResponseEngineTests: XCTestCase {
     // MARK: - no documented prior → nil
 
     func testNoPriorOutcomeReturnsNil() {
-        // Alcohol has a prior on "Charge" but not on "RHR" → nil.
+        // Alcohol has a prior on "Recovery" but not on "RHR" → nil.
         XCTAssertNil(DoseResponseEngine.estimate(behavior: .alcohol, outcome: "RHR",
                                                  doseByDay: [:], outcomeByDay: [:]))
     }

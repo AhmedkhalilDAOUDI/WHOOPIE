@@ -63,7 +63,7 @@ struct NoopButtonAppearance {
     init(_ kind: NoopButtonKind) {
         switch kind {
         case .primary:
-            fill = StrandPalette.accent
+            fill = StrandPalette.accentFill
             label = StrandPalette.goldDeepText   // designated crisp white for text on accent fills
             border = nil
             usesPanelSurface = false
@@ -78,11 +78,71 @@ struct NoopButtonAppearance {
             border = nil
             usesPanelSurface = false
         case .destructive:
+            #if os(iOS)
+            // Marked by its label colour, so it never outweighs the screen's primary action.
+            fill = nil
+            label = Color(light: "#C02A2A", dark: "#FF7A6B")
+            border = nil
+            usesPanelSurface = true
+            #else
             fill = StrandPalette.statusCritical
             label = StrandPalette.goldDeepText   // crisp white on the critical fill
             border = nil
             usesPanelSurface = false
+            #endif
         }
+    }
+}
+
+// MARK: - Press feedback
+
+private struct PressFeedback: ViewModifier {
+    let pressed: Bool
+    let scale: CGFloat
+    let dim: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = NoopMotionState.shared
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(pressed ? dim : 1)
+            .scaleEffect(pressed && !motion.poseStill(reduceMotion) ? scale : 1)
+            .animation(StrandMotion.press(pressed), value: pressed)
+    }
+}
+
+public extension View {
+    /// The one press response every button style shares. Quiet motion keeps the dim and drops the scale.
+    func pressFeedback(_ pressed: Bool, scale: CGFloat = NoopButtonMetrics.pressedScale,
+                       dim: Double = NoopButtonMetrics.pressedOpacity) -> some View {
+        modifier(PressFeedback(pressed: pressed, scale: scale, dim: dim))
+    }
+}
+
+// MARK: - Filled action surface
+
+/// The fill behind a primary action. On iPhone it falls off towards the bottom, with a lit top edge and a
+/// short shadow (after BoardUI's primary button, MIT). It only ever darkens the token, so the label keeps
+/// at least the contrast it has on the flat fill.
+public struct NoopActionFill<S: InsettableShape>: View {
+    private let shape: S
+    private let fill: AnyShapeStyle
+
+    public init(_ shape: S, fill: some ShapeStyle = StrandPalette.accentFill) {
+        self.shape = shape
+        self.fill = AnyShapeStyle(fill)
+    }
+
+    public var body: some View {
+        #if os(iOS)
+        shape.fill(fill)
+            .overlay(shape.fill(LinearGradient(colors: [.clear, .black.opacity(0.28)], startPoint: .top, endPoint: .bottom)))
+            .overlay(shape.strokeBorder(LinearGradient(colors: [NoopVisualStyle.borderHighlight, .clear],
+                                                       startPoint: .top, endPoint: .center), lineWidth: 1))
+            .shadow(color: .black.opacity(0.35), radius: 3, y: 1.5)
+        #else
+        shape.fill(fill)
+        #endif
     }
 }
 
@@ -100,7 +160,7 @@ private struct NoopButtonBackground: View {
                 NoopPanelSurface(cornerRadius: NoopButtonMetrics.cornerRadius)
             }
             if let fill = appearance.fill {
-                shape.fill(fill)
+                NoopActionFill(shape, fill: fill)
             }
             if let border = appearance.border {
                 shape.strokeBorder(border, lineWidth: 1)
@@ -117,7 +177,6 @@ private struct NoopButtonBackground: View {
 public struct NoopButtonStyle: ButtonStyle {
     private let kind: NoopButtonKind
     private let fullWidth: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
 
     public init(_ kind: NoopButtonKind = .primary, fullWidth: Bool = false) {
@@ -127,17 +186,13 @@ public struct NoopButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         let appearance = NoopButtonAppearance(kind)
-        let pressed = configuration.isPressed
-        // Reduce Motion: no scale, dim only. Otherwise subtle scale + dim.
-        let scale: CGFloat = (pressed && !reduceMotion) ? NoopButtonMetrics.pressedScale : 1
-        let opacity: Double = pressed ? NoopButtonMetrics.pressedOpacity : 1
 
         configuration.label
             .labelStyle(.titleAndIcon)
             .font(StrandFont.headline.weight(.semibold))
             .tracking(NoopButtonMetrics.tracking)
             .lineLimit(1)
-            .minimumScaleFactor(0.9)
+            .minimumScaleFactor(0.75)
             .foregroundStyle(appearance.label)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.horizontal, NoopButtonMetrics.hPadding)
@@ -145,10 +200,50 @@ public struct NoopButtonStyle: ButtonStyle {
             .frame(minHeight: NoopButtonMetrics.minHitTarget)
             .contentShape(Rectangle())
             .background(NoopButtonBackground(appearance: appearance))
-            .clipShape(RoundedRectangle(cornerRadius: NoopButtonMetrics.cornerRadius, style: .continuous))
-            .opacity(isEnabled ? opacity : NoopButtonMetrics.disabledOpacity)
-            .scaleEffect(scale)
-            .animation(reduceMotion ? nil : StrandMotion.interactive, value: pressed)
+            .opacity(isEnabled ? 1 : NoopButtonMetrics.disabledOpacity)
+            .pressFeedback(configuration.isPressed)
+    }
+}
+
+#if os(iOS)
+/// The compact button for places a full-height `NoopButton` would crowd. Takes its colour from `.tint` and
+/// its height from `.controlSize`, like the system bordered styles it stands in for.
+private struct NoopCompactButtonStyle: ButtonStyle {
+    let prominent: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        let small = controlSize == .small || controlSize == .mini
+        let large = controlSize == .large
+        let shape = RoundedRectangle(cornerRadius: large ? NoopButtonMetrics.cornerRadius : 10, style: .continuous)
+        configuration.label
+            .font(small ? StrandFont.subhead.weight(.semibold) : StrandFont.body.weight(.semibold))
+            .foregroundStyle(prominent ? AnyShapeStyle(StrandPalette.goldDeepText) : AnyShapeStyle(.tint))
+            .padding(.horizontal, small ? 12 : 16)
+            .padding(.vertical, 6)
+            .frame(minHeight: small ? 32 : large ? NoopButtonMetrics.height : 38)
+            .background {
+                if prominent { NoopActionFill(shape, fill: .tint) } else { NoopPanelSurface(cornerRadius: large ? NoopButtonMetrics.cornerRadius : 10, elevated: true) }
+            }
+            .frame(minHeight: NoopButtonMetrics.minHitTarget)
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : NoopButtonMetrics.disabledOpacity)
+            .pressFeedback(configuration.isPressed)
+    }
+}
+#endif
+
+public extension View {
+    /// `.bordered` / `.borderedProminent` on the Mac, the house compact button on iPhone.
+    @ViewBuilder func noopBordered(prominent: Bool = false) -> some View {
+        #if os(iOS)
+        buttonStyle(NoopCompactButtonStyle(prominent: prominent))
+        #elseif os(macOS)
+        if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
+        #else
+        self
+        #endif
     }
 }
 

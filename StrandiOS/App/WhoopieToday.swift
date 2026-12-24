@@ -16,7 +16,7 @@ struct WhoopieToday: View {
     @EnvironmentObject private var profile: ProfileStore
     @Environment(\.scrollToTopSignal) private var scrollToTop
     @Environment(\.dynamicTypeSize) private var typeSize
-    @AppStorage("whoopie.burgundy") private var burgundy = false
+    @AppStorage(NoopVisualStyle.burgundyKey) private var burgundy = false
     @AppStorage(DayCycleMode.storageKey) private var cycle = DayCycleMode.sleepOnset.rawValue
     @AppStorage(LiveSessionPrefs.betaKey) private var liveSessions = true
     @State private var showHealthspan = false
@@ -29,6 +29,9 @@ struct WhoopieToday: View {
     @State private var workouts: [WorkoutRow] = []
     @State private var delta: Int?
 
+    @State private var summary: DaySummary?
+    @State private var night: CachedSleepSession?
+
     private let lavender = WhoopieMetric.sleep.color
     private let mint = WhoopieMetric.recovery.color
     private let ruby = WhoopieMetric.strain.color
@@ -38,30 +41,25 @@ struct WhoopieToday: View {
     var body: some View {
         ScrollViewReader { reader in
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 24) {
                     header.id("overview")
                     ActiveWorkoutIndicatorSection()
                     scores
-                    Button { router.openJournal() } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "book.pages.fill")
-                                .font(.title3).foregroundStyle(lavender)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Journal").font(.headline)
-                                Text("Log habits, mood and notes")
-                                    .font(.subheadline).foregroundStyle(.secondary)
+                    if let summary {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(summary.title).whoopieDisplay(.title3)
+                            if !summary.detail.isEmpty {
+                                Text(summary.detail).font(.subheadline).foregroundStyle(StrandPalette.textSecondary)
                             }
-                            Spacer()
-                            Image(systemName: "square.and.pencil").font(.title3)
                         }
-                        .padding(16)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .whoopieCard()
+                        .accessibilityElement(children: .combine)
                     }
-                    .buttonStyle(.plain)
-                    WhoopieStressPreview()
                     dayEvents
+                    WhoopieStressPreview()
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, WhoopieTheme.gutter)
                 .padding(.bottom, 32)
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
@@ -103,16 +101,18 @@ struct WhoopieToday: View {
                 }
                 .accessibilityLabel("Profile and dashboards")
                 Spacer()
-                Text("WHOOPIE").font(.caption.bold()).tracking(4)
+                Text("VITÆ").font(.caption.bold()).tracking(4)
                 Spacer()
                 Button { router.openDevices() } label: { WhoopieDeviceLabel() }
                     .accessibilityHint("Manage devices")
             }
             .foregroundStyle(.white)
             Text(burgundy ? "Your daily rhythm" : "Today")
-                .font(.system(.largeTitle, design: burgundy ? .serif : .default, weight: .semibold))
-            Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                .foregroundStyle(.secondary).font(.subheadline)
+                .whoopieDisplay(.largeTitle)
+                .accessibilityAddTraits(.isHeader)
+            // Scores roll over with the logical day, so the date does too.
+            Text(hubDay(dayKey) ?? .now, format: .dateTime.weekday(.wide).month(.wide).day())
+                .foregroundStyle(StrandPalette.textSecondary).font(.subheadline)
         }
     }
 
@@ -134,33 +134,42 @@ struct WhoopieToday: View {
 
     private func score<Orb: View>(_ title: LocalizedStringKey, _ color: Color, _ caption: String,
                                   _ route: TabRoute, @ViewBuilder orb: @escaping (CGFloat) -> Orb) -> some View {
-        let layout = stacked ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 3))
+        let layout = stacked ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
         return NavigationLink(value: route) {
             layout {
                 if stacked {
-                    orb(110)
+                    orb(124)
                 } else {
                     GeometryReader { box in
-                        orb(min(128, box.size.width, box.size.height))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // The particle field has a wide empty margin, so neighbours may share it.
+                        orb(min(172, box.size.width * 1.32))
+                            .position(x: box.size.width / 2, y: box.size.height / 2)
                     }
-                        .aspectRatio(1, contentMode: .fit)
-                        .frame(maxHeight: 128)
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxHeight: 132)
                 }
-                VStack(alignment: stacked ? .leading : .center, spacing: 5) {
-                    Text(title).font(stacked ? .headline : .subheadline.bold()).foregroundStyle(color)
-                    Text(caption).font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: stacked ? .leading : .center, spacing: 3) {
+                    Text(title).font(stacked ? .title3.weight(.semibold) : .subheadline.weight(.semibold))
+                        .foregroundStyle(color)
+                    Text(caption).font(stacked ? .subheadline : .caption)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                        .multilineTextAlignment(stacked ? .leading : .center)
                 }
+                .accessibilitySortPriority(1)
                 if stacked {
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").foregroundStyle(.secondary).font(.caption)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
-            .overlay(alignment: .bottom) { if stacked { Divider() } }
+            .overlay(alignment: .bottom) {
+                if stacked { Rectangle().fill(NoopVisualStyle.divider).frame(height: 1) }
+            }
+            .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WhoopiePressStyle())
     }
 
     private var sleepCaption: String {
@@ -168,7 +177,7 @@ struct WhoopieToday: View {
             return TodayView.carriedCaption(priorDayKey: sleepDay, todayKey: dayKey)
         }
         guard let minutes = repo.today?.totalSleepMin else { return sleep == nil ? String(localized: "No data") : String(localized: "Sleep score") }
-        return Duration.seconds(Int(minutes.rounded()) * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+        return hubDuration(minutes.rounded())
     }
 
     private var recoveryCaption: String {
@@ -181,9 +190,9 @@ struct WhoopieToday: View {
     }
 
     private var dayEvents: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 8) {
             HStack {
-                Text("My day").font(.system(.title2, design: burgundy ? .serif : .default, weight: .semibold))
+                Text("My day").whoopieDisplay(.title2).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Menu {
                     Button { router.openJournal() } label: { Label("Log journal", systemImage: "book") }
@@ -192,50 +201,49 @@ struct WhoopieToday: View {
                         Button { startLive = true } label: { Label("Start a live session", systemImage: "waveform.path.ecg") }
                     }
                 } label: {
-                    Image(systemName: "plus").font(.title3).foregroundStyle(.white)
-                        .frame(width: 36, height: 36).background(Color(red: 0.51, green: 0.11, blue: 0.24), in: Circle())
+                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(.white)
+                        .frame(width: 34, height: 34).background { NoopActionFill(Circle(), fill: WhoopieTheme.action) }
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Daily actions")
             }
-            NavigationLink(value: TabRoute.sleep) { event("moon.fill", lavender, String(localized: "Sleep"), sleepCaption) }
-            ForEach(workouts.indices, id: \.self) { index in
-                let workout = workouts[index]
-                NavigationLink(value: TabRoute.workouts) {
-                    event("waveform.path.ecg", ruby, WorkoutSource.displaySport(workout.sport),
-                          Date(timeIntervalSince1970: Double(workout.startTs)).formatted(date: .omitted, time: .shortened))
+            WhoopieGroup {
+                NavigationLink(value: TabRoute.sleep) {
+                    WhoopieRow(title: Text("Sleep"), symbol: "moon.fill", tint: lavender,
+                               detail: night.map { span($0.effectiveStartTs, $0.endTs) } ?? "", value: sleepCaption, orb: .sleep)
                 }
-            }
-            if workouts.isEmpty {
-                NavigationLink(value: TabRoute.workouts) {
-                    event("figure.run", ruby, String(localized: "Workouts"), String(localized: "View history"))
+                ForEach(workouts.indices, id: \.self) { index in
+                    let workout = workouts[index]
+                    NavigationLink(value: TabRoute.workouts) {
+                        WhoopieRow(title: Text(WorkoutSource.displaySport(workout.sport)),
+                                   symbol: WorkoutTypeIconography.systemSymbolName(for: workout.sport), tint: ruby,
+                                   detail: span(workout.startTs, workout.endTs),
+                                   value: hubDuration((workout.durationS ?? Double(workout.endTs - workout.startTs)) / 60))
+                    }
                 }
-            }
-            Button { showHealthspan = true } label: {
-                event("heart", mint, String(localized: "Healthspan"),
-                      age?.formatted(.number.precision(.fractionLength(1))) ?? "—")
-            }
-            if liveSessions {
-                Button { startLive = true } label: {
-                    event("dot.radiowaves.left.and.right", ruby, String(localized: "Start a live session"), "")
+                if workouts.isEmpty {
+                    NavigationLink(value: TabRoute.workouts) {
+                        WhoopieRow(title: Text("Workouts"), symbol: "figure.run", tint: ruby,
+                                   detail: String(localized: "View history"))
+                    }
+                }
+                Button { router.openJournal() } label: {
+                    WhoopieRow(title: Text("Journal"), symbol: "book.pages.fill", tint: StrandPalette.textPrimary,
+                               detail: String(localized: "Log habits, mood and notes"))
+                }
+                Button { showHealthspan = true } label: {
+                    WhoopieRow(title: Text("Healthspan"), symbol: "heart.fill", tint: mint,
+                               detail: String(localized: "VITÆ Age"),
+                               value: age?.formatted(.number.precision(.fractionLength(1))) ?? "—")
                 }
             }
         }
-        .buttonStyle(.plain)
     }
 
-    private func event(_ symbol: String, _ color: Color, _ title: String, _ value: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(color).frame(width: 40, height: 40)
-                .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
-            Text(title).font(.body.weight(.medium))
-            Spacer(minLength: 0)
-            Text(value).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 10)
-        .contentShape(Rectangle())
-        .overlay(alignment: .bottom) { Divider() }
+    private func span(_ start: Int, _ end: Int) -> String {
+        guard end > start else { return "" }
+        // Two times rather than an interval style, which adds both dates once a night crosses midnight.
+        return [start, end].map { AppClock.hourMinute(unix: $0) }.joined(separator: " – ")
     }
 
     private func load() async {
@@ -255,6 +263,9 @@ struct WhoopieToday: View {
         async let sleepHistory = repo.exploreSeries(key: "sleep_performance", source: Repository.whoopSource, days: 14)
         async let ageHistory = repo.exploreSeries(key: "body_age", source: Repository.whoopSource)
         async let rows = repo.workoutRows(days: 3)
+        // The longest session that ended today is the night; naps stay out of the time range.
+        async let nights24 = repo.sleepSessions(from: Int(start.timeIntervalSince1970) - 43_200,
+                                                to: Int(start.timeIntervalSince1970) + 86_400)
         let onset = DayCycleMode.persisted(cycle) == .sleepOnset
             ? await repo.exploreSeries(key: DayCycleIntelligenceIntegration.onsetKey, source: Repository.whoopSource, days: 3) : []
         let from = onset.last { $0.day == key }.map { Int($0.value) } ?? Int(start.timeIntervalSince1970)
@@ -268,7 +279,7 @@ struct WhoopieToday: View {
         let live = await Task.detached(priority: .utility) {
             StrainScorer.strain(samples, maxHR: maxHR, restingHR: resting, method: method, sex: sex)
         }.value
-        let (scores, ages, activities) = await (sleepHistory, ageHistory, rows)
+        let (scores, ages, activities, sessions) = await (sleepHistory, ageHistory, rows, nights24)
         guard !Task.isCancelled else { return }
         let last = scores.last { $0.day <= key }
         sleep = TodayView.freshRestScore(todayValue: last?.day == key ? last?.value : nil,
@@ -278,9 +289,22 @@ struct WhoopieToday: View {
         if let current = day?.recovery, let old = previous?.recovery {
             delta = Int(current.rounded() - old.rounded())
         } else { delta = nil }
+        summary = DaySummary(today: day, yesterday: previous)
+        night = day?.totalSleepMin == nil ? nil : sessions
+            .filter { Repository.localDayKey(Date(timeIntervalSince1970: Double($0.endTs))) == key }
+            .max { $0.endTs - $0.effectiveStartTs < $1.endTs - $1.effectiveStartTs }
         strain = StrainScorer.effectiveEffort(live: live, stored: day?.strain).map { UnitFormatter.effortValue($0, scale: .whoop) }
         age = ages.last?.value
         workouts = activities.filter { $0.startTs >= from && $0.startTs < end }.sorted { $0.startTs > $1.startTs }
+    }
+}
+
+private struct WhoopieBatteryStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.system(size: 6)).foregroundStyle(WhoopieMetric.recovery.color)
+            configuration.title.font(.caption.weight(.semibold).monospacedDigit())
+        }
     }
 }
 
@@ -291,7 +315,10 @@ private struct WhoopieDeviceLabel: View {
     var body: some View {
         Group {
             if live.connected, live.activeIsWhoop, let pct = live.batteryPct {
-                Text("\(Int(pct.rounded()))%").font(.caption.monospacedDigit())
+                Label("\(Int(pct.rounded()))%", systemImage: "circle.fill")
+                    .labelStyle(WhoopieBatteryStyle())
+                    .accessibilityLabel("Strap battery")
+                    .accessibilityValue("\(Int(pct.rounded()))%")
             } else {
                 Image(systemName: "applewatch")
             }

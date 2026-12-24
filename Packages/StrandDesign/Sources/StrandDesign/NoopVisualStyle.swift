@@ -7,6 +7,19 @@ import SwiftUI
 // bindings, while cards, gauges, typography, and chrome share one maintainable source of truth.
 
 public enum NoopVisualStyle {
+    #if os(iOS)
+    // iOS always sits on the black or burgundy backdrop. Translucent insets and rules pick up either
+    // one; the card fill itself is chosen per theme in `NoopPanelSurface`.
+    public static let canvas = Color(light: "#F3F4F6", dark: "#000000")
+    public static let surface = Color(light: "#FFFFFF", dark: "#161618")
+    public static let surfaceTop = Color(light: "#FFFFFF", dark: "#1C1C1F")
+    public static let surfaceBottom = Color(light: "#F4F5F7", dark: "#161618")
+    public static let inset = Color(light: "#E8E9ED", dark: "FFFFFF14")
+
+    public static let border = Color(light: "#D8DAE0", dark: "FFFFFF14")
+    public static let borderHighlight = Color(light: "#FFFFFF", dark: "FFFFFF24")
+    public static let divider = Color(light: "#E4E5E9", dark: "FFFFFF1A")
+    #else
     // Neutral, low-chroma surfaces sampled from the supplied dark-mode reference.
     public static let canvas = Color(light: "#F3F4F6", dark: "#1D1E23")
     public static let surface = Color(light: "#FFFFFF", dark: "#2A2C34")
@@ -17,14 +30,31 @@ public enum NoopVisualStyle {
     public static let border = Color(light: "#D8DAE0", dark: "#373A44")
     public static let borderHighlight = Color(light: "#FFFFFF", dark: "#4B4E59")
     public static let divider = Color(light: "#E4E5E9", dark: "#383A43")
+    #endif
 
     public static let primaryText = Color(light: "#17181C", dark: "#F7F7FA")
     public static let secondaryText = Color(light: "#555861", dark: "#C3C4CA")
+    #if os(iOS)
+    // Light enough for small print on the burgundy backdrop as well as on black.
+    public static let tertiaryText = Color(light: "#6A6D77", dark: "#A3A1A9")
+    #else
     public static let tertiaryText = Color(light: "#7D808A", dark: "#7D7F88")
+    #endif
 
     public static let mint = Color(light: "#149A78", dark: "#69DDB8")
     public static let mintDeep = Color(light: "#0D765C", dark: "#13A982")
     public static let mintGlow = Color(light: "#38C99E", dark: "#54E6BD")
+
+    /// VITÆ identity: one hue per score, plus the burgundy action fill and its link tint.
+    public static let sleep = Color(hex: "#BAB0FF")
+    public static let recovery = Color(hex: "#73EDC2")
+    public static let strain = Color(hex: "#FF7894")
+    public static let action = Color(hex: "#821C3D")
+    public static let rose = Color(light: "#A32A50", dark: "#F59AAE")
+
+    /// Whether the iOS app uses its burgundy backdrop instead of black.
+    public static let burgundyKey = "whoopie.burgundy"
+    public static let burgundySurface = Color(hex: "#30121C")
 
     public static let cardRadius: CGFloat = 22
     public static let compactRadius: CGFloat = 16
@@ -42,7 +72,9 @@ public struct NoopPanelSurface: View {
     public var cornerRadius: CGFloat
     public var elevated: Bool
     public var surfaceOpacity: Double
-    #if !os(iOS)
+    #if os(iOS)
+    @AppStorage(NoopVisualStyle.burgundyKey) private var burgundy = false
+    #else
     @Environment(\.colorScheme) private var scheme
     #endif
 
@@ -65,11 +97,8 @@ public struct NoopPanelSurface: View {
         // multiply their compositing work, so iOS uses one theme-aware fill and a thin tinted rim.
         // This changes decorative depth only; card geometry and the design-system colors stay the same.
         shape
-            .fill(NoopVisualStyle.surface)
-            .overlay(shape.strokeBorder(
-                tint?.opacity(0.14) ?? NoopVisualStyle.borderHighlight.opacity(elevated ? 0.9 : 0.65),
-                lineWidth: 0.8
-            ))
+            .fill(burgundy ? NoopVisualStyle.burgundySurface : NoopVisualStyle.surface)
+            .overlay(shape.strokeBorder(tint?.opacity(0.14) ?? NoopVisualStyle.border, lineWidth: 0.8))
             .opacity(surfaceOpacity)
         #else
         shape

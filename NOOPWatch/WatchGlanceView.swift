@@ -3,7 +3,7 @@ import StrandDesign
 
 // MARK: - WatchGlanceView — the watch app's single primary screen
 //
-// The Apple-Fitness-x-WHOOP look scaled to the wrist: the three NOOP rings (Charge / Effort / Rest) with
+// The Apple-Fitness-x-WHOOP look scaled to the wrist: the three score orbs (Charge / Effort / Rest) with
 // their numbers in SF-Rounded, each honouring confidence (a calibrating score shows a dash plus a small
 // "cal" marker, NEVER a fabricated number), a live heart-rate readout from the watch's own sensor, and a
 // one-line sleep summary. When nothing has synced yet we show a friendly "open NOOP on your iPhone" state,
@@ -35,25 +35,22 @@ struct WatchGlanceView: View {
     @ViewBuilder
     private func glance(_ snap: WatchScoreSnapshot) -> some View {
         // One staleness decision for the whole glance: when the snapshot has aged out (per the shared
-        // contract) we force every ring into its empty-track + dash branch so an arbitrarily old
+        // contract) we force every orb into its dash branch so an arbitrarily old
         // snapshot never shows live-looking numbers. The honest recency line below says how old it is.
         let stale = snap.isStale()
         VStack(spacing: 12) {
-            // The three score rings. Each renders a number only when the phone earned one AND it is
+            // The three score orbs. Each renders a number only when the phone earned one AND it is
             // still current; a calibrating OR stale score is a dash with a small "cal" marker so we
             // never show a value we did not compute or one that is no longer current.
             HStack(spacing: 8) {
-                // The labels ride a plain String property into ScoreRing, so they must be wrapped HERE;
+                // The labels ride a plain String property into ScoreOrbCell, so they must be wrapped HERE;
                 // a bare literal would bypass the string catalog entirely.
-                ScoreRing(label: String(localized: "Charge"), value: snap.charge,
-                          calibrating: snap.chargeCalibrating || stale,
-                          color: StrandPalette.chargeColor)
-                ScoreRing(label: String(localized: "Effort"), value: snap.effort,
-                          calibrating: snap.effortCalibrating || stale,
-                          color: StrandPalette.effortColor)
-                ScoreRing(label: String(localized: "Rest"), value: snap.rest,
-                          calibrating: snap.restCalibrating || stale,
-                          color: StrandPalette.restColor)
+                ScoreOrbCell(label: String(localized: "Recovery"), orb: .recovery, value: snap.charge,
+                          calibrating: snap.chargeCalibrating || stale)
+                ScoreOrbCell(label: String(localized: "Strain"), orb: .strain, value: snap.effort, text: snap.strainText,
+                          calibrating: snap.effortCalibrating || stale)
+                ScoreOrbCell(label: String(localized: "Sleep"), orb: .sleep, value: snap.rest,
+                          calibrating: snap.restCalibrating || stale)
             }
             .frame(maxWidth: .infinity)
 
@@ -97,9 +94,7 @@ struct WatchGlanceView: View {
     private func sleepLine(_ summary: String) -> some View {
         if !summary.isEmpty {
             HStack(spacing: 6) {
-                Image(systemName: "bed.double.fill")
-                    .font(.system(size: 11))
-                    .foregroundStyle(StrandPalette.restColor)
+                ScoreOrbImage(.sleep).frame(width: 18, height: 18)
                 Text(summary)
                     .font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textSecondary)
@@ -112,7 +107,7 @@ struct WatchGlanceView: View {
 
     /// The honesty line: how recent the synced scores are, straight from the shared contract so the
     /// glance and the complication phrase it identically ("Today" / "Yesterday" / "2h ago"). When the
-    /// snapshot is stale the rings above are already dashes, and this line carries the recency.
+    /// snapshot is stale the orbs above are already dashes, and this line carries the recency.
     private func asOf(_ snap: WatchScoreSnapshot) -> some View {
         let fresh = snap.freshnessText()
         return Text(snap.isStale() ? String(localized: "stale · \(fresh)") : String(localized: "as of \(fresh)"))
@@ -128,7 +123,7 @@ struct WatchGlanceView: View {
             Image(systemName: "iphone.gen3")
                 .font(.system(size: 28))
                 .foregroundStyle(StrandPalette.textTertiary)
-            Text("Open WHOOPIE on your iPhone to sync")
+            Text("Open VITÆ on your iPhone to sync")
                 .font(StrandFont.subhead)
                 .foregroundStyle(StrandPalette.textSecondary)
                 .multilineTextAlignment(.center)
@@ -142,59 +137,38 @@ struct WatchGlanceView: View {
     // ageString helper was retired with that move.
 }
 
-// MARK: - ScoreRing — one clean NOOP ring scaled for the wrist
+// MARK: - ScoreOrbCell — one score in its orb, scaled for the wrist
 //
-// Wraps the shared GlowRing (the flat, crisp Apple-Fitness-x-WHOOP arc) so the watch matches the phone's
-// rings exactly. A calibrating score draws an EMPTY track with a dash centre and a small "cal" marker
-// underneath, never a fabricated fill or number. Reduce-motion is respected inside GlowRing itself.
-private struct ScoreRing: View {
+// The orb is always lit. A calibrating score is a dash with a small "cal" marker inside it, never a
+// fabricated number.
+private struct ScoreOrbCell: View {
     let label: String
+    let orb: ScoreOrbKind
     let value: Double?
+    /// Printed instead of the rounded value, for a score shown on another scale (Strain).
+    var text: String? = nil
     let calibrating: Bool
-    let color: Color
 
-    private let diameter: CGFloat = 52
-    private let lineWidth: CGFloat = 6
+    private let diameter: CGFloat = 56
 
     var body: some View {
         VStack(spacing: 4) {
-            ring
+            if let value, !calibrating {
+                ScoreOrb(orb, text: text ?? "\(Int(value.rounded()))", diameter: diameter)
+            } else {
+                ScoreOrb(orb, text: nil, diameter: diameter)
+                    .overlay {
+                        Text("cal")
+                            .font(StrandFont.overlineScaled(8))
+                            .foregroundStyle(.white)
+                            .offset(y: diameter * 0.2)
+                    }
+            }
             Text(label)
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textTertiary)
         }
         .frame(maxWidth: .infinity)
-    }
-
-    @ViewBuilder
-    private var ring: some View {
-        if let value, !calibrating {
-            // A real, earned score: the clean filled arc with its SF-Rounded number in the centre.
-            GlowRing(fraction: value / 100,
-                     value: value,
-                     format: { "\(Int($0.rounded()))" },
-                     color: color,
-                     diameter: diameter,
-                     lineWidth: lineWidth)
-        } else {
-            // Calibrating / no number yet: an empty track with a dash and a small "cal" marker. We render
-            // "needs more data" as a dash, NEVER a number we did not earn.
-            ZStack {
-                Circle()
-                    .stroke(StrandPalette.textPrimary.opacity(0.10),
-                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                VStack(spacing: 1) {
-                    Text("–")
-                        .font(GlowRing.centerFont(diameter: diameter))
-                        .foregroundStyle(StrandPalette.textTertiary)
-                    Text("cal")
-                        .font(StrandFont.overlineScaled(8))
-                        .tracking(0.5)
-                        .foregroundStyle(color)
-                }
-            }
-            .frame(width: diameter, height: diameter)
-        }
+        .accessibilityElement(children: .combine)
     }
 }
-

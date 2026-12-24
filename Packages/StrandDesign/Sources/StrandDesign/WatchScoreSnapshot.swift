@@ -67,6 +67,12 @@ public struct WatchScoreSnapshot: Codable, Equatable, Sendable {
         self.scoreDay = scoreDay
     }
 
+    /// Strain as the wrist prints it: the stored 0–100 value on the 0–21 scale the iPhone app shows.
+    /// `effort` stays 0–100 on the wire, so ring fills and older snapshots are unaffected.
+    public var strainText: String? {
+        effort.map { String(format: "%.1f", $0 * 21 / 100) }
+    }
+
     // MARK: - Shared app group transport
     //
     // The watch app + its complication read the latest snapshot from the shared app group's

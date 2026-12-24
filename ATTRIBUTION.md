@@ -1,8 +1,8 @@
 # Attribution
 
-## WHOOPIE upstream application
+## VITÆ upstream application
 
-WHOOPIE is derived from [NOOP by @ryanbr](https://github.com/ryanbr/noop), including its application, analytics, storage, protocol implementations and documentation. Upstream base revision is `2a1de7609843b095505274ad6fc811757210be80`. The original copyright and PolyForm Noncommercial 1.0.0 license are preserved. The upstream attribution continues below.
+VITÆ is derived from [NOOP by @ryanbr](https://github.com/ryanbr/noop), including its application, analytics, storage, protocol implementations and documentation. Upstream base revision is `2a1de7609843b095505274ad6fc811757210be80`. The original copyright and PolyForm Noncommercial 1.0.0 license are preserved. The upstream attribution continues below.
 
 NOOP is an independent, unofficial, local-first app for macOS, Android and iOS. It is not affiliated
 with, endorsed by, or connected to WHOOP, Inc. "WHOOP" is used nominatively only to
@@ -98,6 +98,20 @@ NOOP reads only the ring's own decoded raw signals and its own open event tags, 
 own Charge/Rest, and **never** reads or displays Oura's encrypted readiness or sleep scores. The
 documented Oura file-import lane (`Packages/StrandImport/Sources/StrandImport/OuraExportParser.swift`)
 remains available as a fallback.
+
+## Interface motion, buttons and charts
+The iPhone app's buttons, chart styling and motion follow published web components. They are rewritten in
+SwiftUI with the app's own palette; no package or source file is vendored.
+- **evilcharts** (`legions-developer/evilcharts`, MIT, Copyright (c) 2026 Gurbinder) — chart entrance
+  timings, gradient bar and area fills, the hatched bar for an unfinished day, dashed value lines.
+- **transitions.dev** (`Jakubantalik/transitions.dev`, by Jakub Antalik) — press, slide and loading-delay
+  timings and the shared ease-out curve. Used as values inside this app, not redistributed as a library.
+- **BoardUI** (`BoardUI/boardui`, MIT, Copyright (c) 2026 Mertcan Dundar Esmergul) — the shaded primary
+  button and the loading placeholder.
+- **bencho** (`cabralorenzo/bencho`, MIT, Copyright (c) 2026 Lorenzo Cabra) — the rolling digits and the
+  sliding segment thumb.
+- **Border Beam** (`Jakubantalik/Libraries.dev`, MIT, Copyright (c) 2026 Jakub Antalik) — the light that
+  travels round a card while the coach writes or a strap syncs.
 
 ## Other
 - **GRDB.swift** (`groue/GRDB.swift`) — SQLite persistence (via Swift Package Manager).

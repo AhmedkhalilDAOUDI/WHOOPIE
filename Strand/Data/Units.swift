@@ -112,7 +112,7 @@ enum UnitPrefs {
     /// mirrors Android's effortDisplayFactor helper so digest sentences match the charts on both.
     static func currentEffortDisplayFactor() -> Double {
         let raw = UserDefaults.standard.string(forKey: effortScaleKey) ?? ""
-        return raw == EffortScale.whoop.rawValue ? 0.21 : 1.0
+        return UnitFormatter.effortValue(1, scale: resolveEffortScale(raw))
     }
 
     /// Whether the live-HR Live Activity (Lock Screen + Dynamic Island) may show, iOS only (#336).
@@ -154,9 +154,14 @@ enum UnitPrefs {
         UnitSystem(rawValue: raw) ?? system
     }
 
-    /// Resolve the stored Effort-scale raw value, defaulting to NOOP's native 0–100 axis.
+    /// Resolve the stored Strain-scale raw value. iPhone screens always show 0–21, whatever an earlier
+    /// version or a restored backup stored; macOS keeps the choice and defaults to the native 0–100 axis.
     static func resolveEffortScale(_ raw: String) -> EffortScale {
-        EffortScale(rawValue: raw) ?? .hundred
+        #if os(iOS)
+        return .whoop
+        #else
+        return EffortScale(rawValue: raw) ?? .hundred
+        #endif
     }
 }
 

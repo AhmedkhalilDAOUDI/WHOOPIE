@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import WhoopStore
 
 /// Daily logging against the same wake-date keys and question catalog as Insights.
@@ -7,7 +8,6 @@ struct WhoopieJournal: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var router: NavRouter
     @Environment(\.dynamicTypeSize) private var typeSize
-    @AppStorage("whoopie.burgundy") private var burgundy = false
     @State private var date = Calendar.current.startOfDay(for: Date())
     @State private var items: [JournalCatalogItem] = []
     @State private var answers: [String: JournalEntry] = [:]
@@ -44,7 +44,7 @@ struct WhoopieJournal: View {
                     Text(errorMessage).foregroundStyle(ruby)
                     Button("Try again") { retry += 1 }
                 } else {
-                    ProgressView().frame(maxWidth: .infinity)
+                    WhoopieSkeleton(height: 120)
                 }
                 NavigationLink {
                     InsightsView()
@@ -54,7 +54,7 @@ struct WhoopieJournal: View {
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .background(.white.opacity(0.08), in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(WhoopiePressStyle())
             }
             .padding(20)
             .frame(maxWidth: 660)
@@ -99,11 +99,11 @@ struct WhoopieJournal: View {
                 Button { showCalendar = true } label: {
                     HStack {
                         Text(date, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
-                            .font(.system(.title2, design: burgundy ? .serif : .default, weight: .semibold))
+                            .whoopieDisplay(.title2)
                         Image(systemName: "calendar").foregroundStyle(lavender)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(WhoopiePressStyle())
                 Spacer()
                 if date != today {
                     Button("Today") { date = today }.foregroundStyle(mint)
@@ -123,11 +123,11 @@ struct WhoopieJournal: View {
                                     Circle().fill(marked ? mint : Color.clear).frame(width: 5, height: 5)
                                 }
                                 .frame(minWidth: 44, minHeight: 70)
-                                .background(selected ? Color(red: 0.5, green: 0.11, blue: 0.23) : .white.opacity(0.06),
+                                .background(selected ? WhoopieTheme.action : .white.opacity(0.06),
                                             in: RoundedRectangle(cornerRadius: 15))
                             }
                             .id(entryDate)
-                            .buttonStyle(.plain)
+                            .buttonStyle(WhoopiePressStyle())
                             .accessibilityLabel(Text(entryDate, style: .date))
                             .accessibilityValue(marked ? Text("Logged") : Text("No entry"))
                             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -137,7 +137,7 @@ struct WhoopieJournal: View {
                 .onChange(of: date, initial: true) { _, value in reader.scrollTo(value, anchor: .center) }
             }
             Text("Choose the wake date. Log what happened the day and night before that morning.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(StrandPalette.textSecondary)
         }
     }
 
@@ -150,7 +150,7 @@ struct WhoopieJournal: View {
             }
             ProgressView(value: Double(count), total: Double(max(1, items.count))).tint(mint)
             Text("Answers save automatically. Tap a selected answer again to clear it.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(StrandPalette.textSecondary)
             if !items.isEmpty {
                 NavigationLink {
                     JournalHistory(items: items, today: today, date: $date)
@@ -164,8 +164,7 @@ struct WhoopieJournal: View {
                     .font(.subheadline.weight(.semibold)).foregroundStyle(lavender)
             }
         }
-        .padding(18)
-        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 22))
+        .whoopieCard()
     }
 
     @ViewBuilder private func groupSection(_ group: JournalGroup) -> some View {
@@ -182,10 +181,10 @@ struct WhoopieJournal: View {
                     }
                     .frame(minHeight: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(WhoopiePressStyle())
                 if !collapsed.contains(group) {
                     ForEach(rows) { item in
-                        Divider()
+                        Rectangle().fill(NoopVisualStyle.divider).frame(height: 1)
                         let layout = typeSize.isAccessibilitySize
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                             : AnyLayout(HStackLayout(spacing: 8))
@@ -209,17 +208,18 @@ struct WhoopieJournal: View {
     }
 
     private func answerButton(_ item: JournalCatalogItem, yes: Bool) -> some View {
+        // One selected look for both answers: "No" to alcohol is not a warning.
         let selected = answers[item.canonical]?.answeredYes == yes
-        let color = yes ? mint : ruby
         return Button {
             save(item, answer: selected ? nil : yes)
         } label: {
             Text(yes ? "Yes" : "No").font(.subheadline.bold())
                 .frame(minWidth: 50, minHeight: 44)
                 .foregroundStyle(selected ? Color.black : .white)
-                .background(selected ? color : .white.opacity(0.08), in: Capsule())
+                .background(selected ? .white : .white.opacity(0.1), in: Capsule())
+                .animation(StrandMotion.slide, value: selected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WhoopiePressStyle())
         .accessibilityLabel(Text(item.display) + Text(yes ? ", Yes" : ", No"))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -237,7 +237,7 @@ struct WhoopieJournal: View {
                 .padding(.horizontal, 12).frame(minHeight: 44)
                 .background(lavender.opacity(0.12), in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WhoopiePressStyle())
     }
 
     private func numericEditor(_ item: JournalCatalogItem) -> some View {
@@ -361,7 +361,7 @@ private struct JournalHistory: View {
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(tint?.opacity(0.17) ?? Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WhoopiePressStyle())
         .accessibilityLabel(Text(value, style: .date))
         .accessibilityValue(Text(label))
     }
@@ -379,11 +379,11 @@ private struct JournalHistory: View {
                     HStack {
                         Text("Yes · \(values.filter { $0 }.count)").foregroundStyle(WhoopieMetric.recovery.color)
                         Text("No · \(values.filter { !$0 }.count)").foregroundStyle(WhoopieMetric.sleep.color)
-                        Text("No entry · \(90 - values.count)").foregroundStyle(.secondary)
+                        Text("No entry · \(90 - values.count)").foregroundStyle(StrandPalette.textSecondary)
                     }
                     .font(.caption.bold())
                     Text("Includes imported and local answers. Select a day to log or edit a local response.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(StrandPalette.textSecondary)
                     let months = Dictionary(grouping: days) { Calendar.current.dateInterval(of: .month, for: $0)?.start ?? $0 }
                     ForEach(months.keys.sorted(by: >), id: \.self) { month in
                         Text(month, format: .dateTime.month(.wide).year()).font(.headline)
@@ -392,7 +392,7 @@ private struct JournalHistory: View {
                         }
                     }
                 } else {
-                    ProgressView()
+                    WhoopieSkeleton(height: 240)
                 }
             }.padding(18)
         }

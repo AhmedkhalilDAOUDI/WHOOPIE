@@ -324,7 +324,7 @@ private struct HeartRateSection: View {
                     ("Zone", hasLiveHR ? "Z\(zone)" : "—"),
                     ("% Max", hasLiveHR ? "\(Int((fraction * 100).rounded()))%" : "—"),
                     ("Max HR", "\(profile.hrMax)"),
-                    ("State", hasLiveHR ? String(localized: "STREAMING") : String(localized: "IDLE")),
+                    ("State", hasLiveHR ? String(localized: "Streaming").strandCaps : String(localized: "Idle").strandCaps),
                 ])
             }
         }
@@ -455,7 +455,8 @@ private struct LiveTimeChart: View {
         Chart(samples) { s in
             AreaMark(
                 x: .value("Time", s.date),
-                y: .value("BPM", s.bpm)
+                yStart: .value("Floor", ChartGrid.areaFloor(yDomain)),
+                yEnd: .value("BPM", s.bpm)
             )
             .interpolationMethod(.catmullRom)
             .foregroundStyle(
@@ -476,10 +477,10 @@ private struct LiveTimeChart: View {
         .chartYScale(domain: yDomain)
         // catmullRom overshoots on sharp HR turns and the area fill draws unclipped — clip the
         // plot so nothing bleeds below the card (mirrors TrendChart's fix for #104).
-        .chartPlotStyle { plotArea in plotArea.clipped() }
+        .chartPlotStyle { plotArea in plotArea.clipped().chartReveal() }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
+                AxisGridLine(stroke: ChartGrid.time).foregroundStyle(StrandPalette.hairline.opacity(0.4))
                 AxisValueLabel(format: .dateTime.hour().minute().second())
                     .foregroundStyle(StrandPalette.textTertiary)
                     .font(StrandFont.footnote)
@@ -487,7 +488,7 @@ private struct LiveTimeChart: View {
         }
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
-                AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
+                AxisGridLine(stroke: ChartGrid.value).foregroundStyle(ChartGrid.valueColor)
                 AxisValueLabel().foregroundStyle(StrandPalette.textTertiary)
                     .font(StrandFont.footnote)
             }
@@ -531,6 +532,7 @@ private struct LiveTimeChart: View {
                         }
                     }
                 }
+                .chartTouchScrub { hoverX = $0 }
             }
         }
         .clipped()
@@ -908,7 +910,7 @@ private struct FitnessAgeSection: View {
                 }
                 .buttonStyle(LiquidPressStyle())
                 .accessibilityLabel("Fitness Age \(bound)\(shown)")
-                .accessibilityHint("Opens Healthspan and WHOOPIE Age")
+                .accessibilityHint("Opens Healthspan and VITÆ Age")
 
                 Button { fitnessSheet = .trend } label: {
                     HStack(alignment: .center, spacing: NoopMetrics.space5) {
@@ -1051,7 +1053,7 @@ struct HealthspanSheet: View {
                 ageDisplay
             }
             if AppleDemoSeeder.requested {
-                Button(comparing ? "Back to WHOOPIE Age" : "Compare demo states") {
+                Button(comparing ? "Back to VITÆ Age" : "Compare demo states") {
                     comparing.toggle()
                 }
             }
@@ -1111,7 +1113,7 @@ struct HealthspanSheet: View {
                     } else {
                         ProgressView().tint(.white)
                     }
-                    Text("WHOOPIE Age").strandOverline()
+                    Text("VITÆ Age").strandOverline()
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -1121,7 +1123,7 @@ struct HealthspanSheet: View {
                     .foregroundStyle(StrandPalette.textSecondary)
             }
             if bodyAge == nil && loaded {
-                Text("WHOOPIE Age needs more history.")
+                Text("VITÆ Age needs more history.")
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textSecondary)
             }
@@ -1157,6 +1159,12 @@ struct AgeOrb<Center: View>: View {
 
     var body: some View {
         ZStack {
+            #if os(iOS)
+            // Holds the space with a soft glow while the web canvas loads.
+            RadialGradient(colors: [WhoopieMetric.recovery.color.opacity(vitality == nil ? 0.05 : 0.16), .clear],
+                           center: .center, startRadius: 0, endRadius: diameter * 0.42)
+                .accessibilityHidden(true)
+            #endif
             LivingOrbView(level: level, playing: !motion.poseStill(reduceMotion) && scenePhase == .active)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -1514,7 +1522,7 @@ private struct VitalsSection: View {
                         .staggeredAppear(index: idx)
                 }
             }
-            Text("Once WHOOPIE has 14 nights of history, in-range compares each vital to your own baseline (approximate, not medical advice); until then, typical adult ranges apply.")
+            Text("Once VITÆ has 14 nights of history, in-range compares each vital to your own baseline (approximate, not medical advice); until then, typical adult ranges apply.")
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)

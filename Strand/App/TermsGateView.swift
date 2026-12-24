@@ -18,7 +18,7 @@ struct TermsGateView: View {
 
             VStack(spacing: 0) {
                 VStack(spacing: 6) {
-                    Text("Before you use WHOOPIE")
+                    Text("Before you use VITÆ")
                         .font(StrandFont.title1)
                         .foregroundStyle(StrandPalette.textPrimary)
                     Text("Please read the points below, then confirm each statement.")
@@ -65,7 +65,7 @@ struct TermsGateView: View {
                             #endif
                         }
 
-                        Text("The full terms are in TERMS.md, shipped with WHOOPIE. This is not legal advice.")
+                        Text("The full terms are in TERMS.md, shipped with VITÆ. This is not legal advice.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textTertiary)
                             .padding(.top, 2)
@@ -89,8 +89,8 @@ struct TermsGateView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(StrandPalette.accent)
+                .noopBordered(prominent: true)
+                .tint(StrandPalette.accentFill)
                 .disabled(!allChecked)
                 .keyboardShortcut(.defaultAction)
                 .padding(26)

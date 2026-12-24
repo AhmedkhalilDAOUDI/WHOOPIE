@@ -108,7 +108,7 @@ private struct ActiveWorkoutIndicatorCard: View {
                         .fill(StrandPalette.metricRose)
                         .frame(width: NoopMetrics.space2, height: NoopMetrics.space2)
                         .accessibilityHidden(true)
-                    Text("WORKOUT IN PROGRESS")
+                    Text("Workout in progress").strandCase()
                         .font(StrandFont.overline)
                         .tracking(StrandFont.overlineTracking)
                         .foregroundStyle(StrandPalette.metricRose)
@@ -1502,7 +1502,7 @@ struct TodayView: View {
                     if !scoresBuildingDismissed {
                         DataPendingNote(
                             title: "Live now. Your scores are building.",
-                            message: "Your live heart rate is working from the strap, and charge, effort and rest build from it over your next few nights of wear, sharpening as it learns your baseline. Want your full history instantly? Import your WHOOP export in Data Sources and it backfills in about a minute."
+                            message: "Your live heart rate is working from the strap, and recovery, strain and sleep build from it over your next few nights of wear, sharpening as it learns your baseline. Want your full history instantly? Import your WHOOP export in Data Sources and it backfills in about a minute."
                         )
                         // A small × dismisses the card INTO the Updates inbox (restorable from there).
                         .overlay(alignment: .topTrailing) {
@@ -1510,7 +1510,7 @@ struct TodayView: View {
                                 dismissTodayCard(
                                     id: "scoresBuilding",
                                     title: String(localized: "Live now. Your scores are building."),
-                                    message: String(localized: "Charge, Effort and Rest build over your next few nights of wear.")
+                                    message: String(localized: "Recovery, Strain and Sleep build over your next few nights of wear.")
                                 )
                             }
                         }
@@ -1751,7 +1751,7 @@ struct TodayView: View {
                         // #1405: mark this as a DIFFERENT axis from the home Synthesis word (the Charge-%
                         // band). Stated where the two get compared, so "Primed" here vs "Steady" there
                         // doesn't read as one value contradicting itself. Keep parity with Kotlin.
-                        Text("A training read, separate from your Charge score.")
+                        Text("A training read, separate from your Recovery score.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1987,7 +1987,7 @@ struct TodayView: View {
                         Text("Start session")
                             .font(StrandFont.headline)
                             .foregroundStyle(StrandPalette.textPrimary)
-                        Text("Silent strap coaching against today's Charge.")
+                        Text("Silent strap coaching against today's Recovery.")
                             .font(StrandFont.caption)
                             .foregroundStyle(StrandPalette.textSecondary)
                     }
@@ -2002,7 +2002,7 @@ struct TodayView: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Start a live session. Beta. Silent strap coaching against today's Charge.")
+        .accessibilityLabel("Start a live session. Beta. Silent strap coaching against today's Recovery.")
     }
 
     private var recoveryVitalsSection: some View {
@@ -2056,7 +2056,7 @@ struct TodayView: View {
                             dismissTodayCard(
                                 id: "calibratingBaseline",
                                 title: String(localized: "Building your baseline"),
-                                message: String(localized: "Charge, Effort and Rest become personal after a few nights of wear.")
+                                message: String(localized: "Recovery, Strain and Sleep become personal after a few nights of wear.")
                             )
                         }
                     }
@@ -2119,7 +2119,7 @@ struct TodayView: View {
     private func chargeCalibrationCountdown(banked: Int) -> some View {
         let remaining = max(1, Baselines.minNightsSeed - banked)
         let countdown = ChargeBreakdownFormat.calibrationCountdown(nightsRemaining: remaining)
-        let unlock = ChargeBreakdownFormat.calibrationUnlockCopy(scoreName: String(localized: "Charge"))
+        let unlock = ChargeBreakdownFormat.calibrationUnlockCopy(scoreName: String(localized: "Recovery"))
         let progress = ChargeBreakdownFormat.calibrationProgress(banked: banked, seed: Baselines.minNightsSeed)
         NoopCard(padding: 14, tint: StrandPalette.chargeColor) {
             HStack(alignment: .top, spacing: 12) {
@@ -2155,7 +2155,7 @@ struct TodayView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Charge baseline calibrating. \(countdown), \(unlock). \(progress).")
+        .accessibilityLabel("Recovery baseline calibrating. \(countdown), \(unlock). \(progress).")
     }
 
     // MARK: A1/S4 Charge breakdown sheet (the Charge-ring tap target)
@@ -2211,7 +2211,7 @@ struct TodayView: View {
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(StrandPalette.chargeColor)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("How Charge is calculated")
+                                Text("How Recovery is calculated")
                                     .font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
                                 Text("The method behind the score, not today's values.")
                                     .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
@@ -2226,7 +2226,7 @@ struct TodayView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("How Charge is calculated. The method behind the score.")
+                    .accessibilityLabel("How Recovery is calculated. The method behind the score.")
                 }
                 .padding(NoopMetrics.screenPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -2236,7 +2236,7 @@ struct TodayView: View {
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             #endif
             .background(StrandPalette.surfaceBase.ignoresSafeArea())
-            .navigationTitle("What shaped your Charge")
+            .navigationTitle("What shaped your Recovery")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -2261,7 +2261,7 @@ struct TodayView: View {
     private var chargeBreakdownEmptyNote: some View {
         NoopCard(padding: 18, tint: StrandPalette.chargeColor) {
             VStack(alignment: .leading, spacing: NoopMetrics.space2) {
-                Text("No Charge breakdown yet")
+                Text("No Recovery breakdown yet")
                     .font(StrandFont.headline)
                     .foregroundStyle(StrandPalette.textPrimary)
                 Text(Self.needsStrapCaption)
@@ -2371,7 +2371,7 @@ struct TodayView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Synthesis. \(status)")
+            .accessibilityLabel("Synthesis. \(Text(status))")
             .accessibilityHint("Collapse")
         } else {
             // Collapsed: a one-liner with the category overline, the status headline and a down-chevron.
@@ -2398,7 +2398,7 @@ struct TodayView: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Synthesis. \(status)")
+            .accessibilityLabel("Synthesis. \(Text(status))")
             .accessibilityHint("Expand for the full read")
         }
     }
@@ -2803,7 +2803,8 @@ struct TodayView: View {
     private func pinnedCardRow(icon: String, tint: Color, title: String, subtitle: String,
                                value: String, route: TabRoute) -> some View {
         NavigationLink(value: route) {
-            pinnedCardRowBody(icon: icon, tint: tint, title: title, subtitle: subtitle, value: value)
+            pinnedCardRowBody(icon: icon, tint: tint, title: title, subtitle: subtitle, value: value,
+                              scoreKey: route == .sleep ? HeroRingMetric.rest : nil)
         }
         .buttonStyle(.plain)
     }
@@ -2823,12 +2824,16 @@ struct TodayView: View {
 
     @ViewBuilder
     private func pinnedCardRowBody(icon: String, tint: Color, title: String, subtitle: String,
-                                   value: String) -> some View {
+                                   value: String, scoreKey: String? = nil) -> some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(tint.opacity(0.14))
                 .frame(width: 34, height: 34)
-                .overlay(Image(systemName: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(tint))
+                .overlay {
+                    MetricGlyph(key: scoreKey, symbol: icon, orbSize: 34) {
+                        $0.font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
+                    }
+                }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title.uppercased())
                     .font(StrandFont.overline)
@@ -3046,7 +3051,7 @@ struct TodayView: View {
             // translated word in the current locale rather than baking an English "HRV"/"RESTING HR" in.
             Text(label)
                 .font(StrandFont.footnote.weight(.semibold))
-                .textCase(.uppercase)
+                .strandCase()
                 .tracking(0.6)
                 .foregroundStyle(StrandPalette.textSecondary)
             Spacer(minLength: 8)
@@ -3238,9 +3243,9 @@ struct TodayView: View {
     /// Kotlin (the Android hero already reads its label from a localized resource, not the enum name).
     private static func domainLabel(_ domain: DomainTheme) -> LocalizedStringKey {
         switch domain {
-        case .charge: return "Charge"
-        case .effort: return "Effort"
-        case .rest:   return "Rest"
+        case .charge: return "Recovery"
+        case .effort: return "Strain"
+        case .rest:   return "Sleep"
         case .stress: return "Stress"
         }
     }
@@ -3249,9 +3254,9 @@ struct TodayView: View {
     /// interpolated from a localized literal (so the spoken sentence is translated, not half-English).
     private static func domainDetailAccessibilityLabel(_ domain: DomainTheme) -> LocalizedStringKey {
         switch domain {
-        case .charge: return "Open your Charge detail"
-        case .effort: return "Open your Effort detail"
-        case .rest:   return "Open your Rest detail"
+        case .charge: return "Open your Recovery detail"
+        case .effort: return "Open your Strain detail"
+        case .rest:   return "Open your Sleep detail"
         case .stress: return "Open your Stress detail"
         }
     }
@@ -3259,9 +3264,9 @@ struct TodayView: View {
     /// The VoiceOver label for a hero ring's "how this score is calculated" chevron.
     private static func domainGuideAccessibilityLabel(_ domain: DomainTheme) -> LocalizedStringKey {
         switch domain {
-        case .charge: return "How Charge is calculated"
-        case .effort: return "How Effort is calculated"
-        case .rest:   return "How Rest is calculated"
+        case .charge: return "How Recovery is calculated"
+        case .effort: return "How Strain is calculated"
+        case .rest:   return "How Sleep is calculated"
         case .stress: return "How Stress is calculated"
         }
     }
@@ -3312,7 +3317,7 @@ struct TodayView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Self.domainLabel(domain))
-                .accessibilityHint("See what shaped your Charge")
+                .accessibilityHint("See what shaped your Recovery")
                 .accessibilityAddTraits(.isButton)
             } else {
                 ring()
@@ -3337,7 +3342,7 @@ struct TodayView: View {
                     // domain word (Charge/Effort/Rest) and `.textCase(.uppercase)` does the uppercasing in
                     // the current locale, so a de/es/ru build shows the translated word, not the English id.
                     Text(Self.domainLabel(domain))
-                        .textCase(.uppercase)
+                        .strandCase()
                         .font(StrandFont.overline)
                         .tracking(StrandFont.overlineTracking)
                     Image(systemName: "chevron.right")
@@ -3349,7 +3354,7 @@ struct TodayView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(onOpenBreakdown == nil ? Self.domainGuideAccessibilityLabel(domain)
-                                                        : "See what shaped your Charge")
+                                                        : "See what shaped your Recovery")
             // Component 4, the real per-day source under the ring (only when this score has a value for
             // the day AND we resolved its winner; a calibrating / empty ring shows no provenance badge).
             // Apple Watch (M1): a watch-sourced score reads "Apple Watch" with its confidence bound to the
@@ -3402,23 +3407,36 @@ struct TodayView: View {
         }
     }
 
+    /// One scored hero: the live orb on iPhone, the ring on the Mac. A whole number, or one decimal on 0–21.
+    private func heroGauge(_ orb: ScoreOrbKind, value: Double, max: Double = 100, color: Color,
+                           diameter: CGFloat) -> some View {
+        #if os(iOS)
+        LiquidScoreGauge(score: value, tint: color, diameter: diameter, animated: true, maxValue: max,
+                         decimals: max == 21 ? 1 : 0, tapPassesThrough: true, orb: orb)
+        #else
+        GlowRing(fraction: value / max, value: value,
+                 format: { max == 21 ? String(format: "%.1f", locale: AppLanguage.activeLocale, $0) : "\(Int($0.rounded()))" },
+                 color: color, diameter: diameter, lineWidth: diameter * 0.10)
+        #endif
+    }
+
     /// Charge (recovery 0–100) hero ring, the premium animated GlowRing, with a calibrating / no-data
     /// track when nil.
     @ViewBuilder
     private func chargeRing(score: Double?, d: DailyMetric?, diameter: CGFloat) -> some View {
         if let s = score {
-            GlowRing(fraction: s / 100, value: s, format: { "\(Int($0.rounded()))" },
-                     color: StrandPalette.recoveryColor(s), diameter: diameter, lineWidth: diameter * 0.10)
+            heroGauge(.recovery, value: s, color: StrandPalette.recoveryColor(s), diameter: diameter)
         } else if recoveryCalibration == nil, let carried = lastScoredCharge {
             // #802: a CARRIED last-night Charge draws as a real (dimmed) ring, matching the Rest ring, rather
             // than a bare number on a faint track, which read as broken next to Rest's filled ring. Same
             // diameter, so the #762 self-sizing hero row is untouched; the dim + the row-level "Last night"
             // caption already beneath the rings mark it as carried, not today's fresh score.
-            GlowRing(fraction: carried.value / 100, value: carried.value, format: { "\(Int($0.rounded()))" },
-                     color: StrandPalette.recoveryColor(carried.value), diameter: diameter, lineWidth: diameter * 0.10)
+            heroGauge(.recovery, value: carried.value, color: StrandPalette.recoveryColor(carried.value), diameter: diameter)
+                #if !os(iOS)
                 .opacity(0.8)
+                #endif
         } else {
-            emptyHeroRing(diameter: diameter) { ringEmptyOverlay(d: d, diameter: diameter) }
+            emptyHeroRing(.recovery, diameter: diameter) { ringEmptyOverlay(d: d, diameter: diameter) }
         }
     }
 
@@ -3427,11 +3445,9 @@ struct TodayView: View {
     @ViewBuilder
     private func effortRing(d: DailyMetric?, diameter: CGFloat) -> some View {
         if effortStrain(d) != nil, let gv = effortGaugeValue(d) {
-            GlowRing(fraction: gv / effortGaugeMax, value: gv,
-                     format: { effortScale == .whoop ? String(format: "%.1f", locale: AppLanguage.activeLocale, $0) : "\(Int($0.rounded()))" },
-                     color: StrandPalette.effortColor, diameter: diameter, lineWidth: diameter * 0.10)
+            heroGauge(.strain, value: gv, max: effortGaugeMax, color: StrandPalette.effortColor, diameter: diameter)
         } else {
-            emptyHeroRing(diameter: diameter) { ringNoData(diameter: diameter) }
+            emptyHeroRing(.strain, diameter: diameter) { ringNoData(diameter: diameter) }
         }
     }
 
@@ -3451,17 +3467,16 @@ struct TodayView: View {
         // it may change once the full night lands and `analyzeRecent` re-scores it. That is now SAID, in
         // the column's caption, rather than shown by withholding the number. Past days are final.
         if let s = restScore {
-            GlowRing(fraction: s / 100, value: s, format: { "\(Int($0.rounded()))" },
-                     color: StrandPalette.restColor, diameter: diameter, lineWidth: diameter * 0.10)
+            heroGauge(.sleep, value: s, color: StrandPalette.restColor, diameter: diameter)
         } else if displayDay?.recovery != nil {
             // #898: an aggregate-import user (a daily HRV/RHR import, no in-bed session) gets a Charge from
             // WatchRecovery but NO sleep_performance, so Rest read a bare "No data" next to a lit Charge ,
             // reading as broken. When a Charge IS present for the day but Rest is absent, say WHY honestly
             // instead. We do NOT fabricate a Rest number , an aggregate genuinely has no scored night. A day
             // with no Charge either (truly empty) still falls through to "No data". Mirrors Android.
-            emptyHeroRing(diameter: diameter) { ringNeedsTrackedNight() }
+            emptyHeroRing(.sleep, diameter: diameter) { ringNeedsTrackedNight() }
         } else {
-            emptyHeroRing(diameter: diameter) { ringNoData(diameter: diameter) }
+            emptyHeroRing(.sleep, diameter: diameter) { ringNoData(diameter: diameter) }
         }
     }
 
@@ -3480,10 +3495,15 @@ struct TodayView: View {
 
     /// The faint full-circle track with a centred overlay, shown when a score is still calibrating/absent.
     @ViewBuilder
-    private func emptyHeroRing<Overlay: View>(diameter: CGFloat, @ViewBuilder overlay: () -> Overlay) -> some View {
+    private func emptyHeroRing<Overlay: View>(_ orb: ScoreOrbKind, diameter: CGFloat,
+                                              @ViewBuilder overlay: () -> Overlay) -> some View {
         ZStack {
+            #if os(iOS)
+            LiquidVessel(value: nil, tint: .clear, orb: orb)
+            #else
             Circle().stroke(StrandPalette.textPrimary.opacity(0.10),
                             style: StrokeStyle(lineWidth: diameter * 0.10, lineCap: .round))
+            #endif
             overlay()
         }
         .frame(width: diameter, height: diameter)
@@ -3518,7 +3538,7 @@ struct TodayView: View {
     /// own overlay, a past day isn't annotated).
     private var effortZeroNote: String? {
         guard selectedDayOffset == 0, let s = effortStrain(displayDay), s < 1.0 else { return nil }
-        return String(localized: "No cardio load yet. Effort builds once your heart rate climbs into your effort zone (around 50% of your heart-rate reserve). A calm day honestly reads near zero.")
+        return String(localized: "No cardio load yet. Strain builds once your heart rate climbs into your training zone (around 50% of your heart-rate reserve). A calm day honestly reads near zero.")
     }
 
     /// Strain value to feed the Effort gauge, on the SELECTED display scale (#313). The effective
@@ -3785,7 +3805,7 @@ struct TodayView: View {
         let at = sleepToday.map { Date(timeIntervalSince1970: TimeInterval($0.endTs)) }
             ?? hrPoints.first?.date
         guard let date = at else { return nil }
-        return .init(date: date, label: String(localized: "\(Int(rec.rounded()))% Charge"),
+        return .init(date: date, label: String(localized: "\(Int(rec.rounded()))% Recovery"),
                      color: StrandPalette.recoveryColor(rec), alignment: .leading)
     }
 
@@ -3798,7 +3818,7 @@ struct TodayView: View {
         // whole active morning behind the hero ring, which resolves through the same `effortStrain`.
         guard let strain = effortStrain(displayDay), let date = hrPoints.last?.date else { return nil }
         return .init(date: date,
-                     label: String(localized: "\(UnitFormatter.effortDisplay(strain, scale: effortScale)) Effort"),
+                     label: String(localized: "\(UnitFormatter.effortDisplay(strain, scale: effortScale)) Strain"),
                      color: StrandPalette.effortTint(fraction: strain / StrainScorer.maxStrain), alignment: .trailing)
     }
 
@@ -3936,7 +3956,7 @@ struct TodayView: View {
             // value labelled as prior, it never fabricates a number for the new day.
             let carried = lastScoredCharge
             StatTile(
-                label: "Charge",
+                label: "Recovery",
                 value: d?.recovery.map { "\(Int($0.rounded()))%" }
                     ?? recoveryCalibration.map { "\($0)/\(Baselines.minNightsSeed)" }
                     ?? carried.map { "\(Int($0.value.rounded()))%" } ?? "—",
@@ -3951,6 +3971,7 @@ struct TodayView: View {
                 sparkline: sparks["recovery"],
                 sparkColor: StrandPalette.accent
             )
+            .scoreOrb(.recovery)
         case .effort:
             // Unscored TODAY → a short "building" hint instead of the "of N" axis caption, so a
             // fresh user reads "coming" not "broken" (#527); a scored day keeps "of N".
@@ -3958,7 +3979,7 @@ struct TodayView: View {
             // `d.strain` straight off the daily row left it behind by the whole morning on an active day.
             let effort = effortStrain(d)
             StatTile(
-                label: "Effort",
+                label: "Strain",
                 value: effort.map { UnitFormatter.effortDisplay($0, scale: effortScale) } ?? "—",
                 caption: effort != nil ? String(localized: "of \(UnitFormatter.effortScaleMax(effortScale))")
                                        : (buildingHint(.effort) ?? String(localized: "of \(UnitFormatter.effortScaleMax(effortScale))")),
@@ -3968,6 +3989,7 @@ struct TodayView: View {
                 // Inline ⓘ in the tile header (not a corner overlay) so it never sits over the value (#495).
                 accessory: { scoreInfoButton(.effort) }
             )
+            .scoreOrb(.strain)
         case .rest:
             // #1164/#2012: a provisional Rest is SAID to be provisional, in the caption, rather than
             // withheld. Blanking the number too left a user who had slept, and whose score was computed,
@@ -3977,7 +3999,7 @@ struct TodayView: View {
             // Unscored TODAY → "building, wear it tonight" instead of a lone caption (#527); a scored day
             // keeps its sleep-duration / efficiency caption.
             StatTile(
-                label: "Rest",
+                label: "Sleep",
                 value: restScore.map { "\(Int($0.rounded()))%" } ?? "—",
                 // Component 2: a scored day shows its duration/efficiency caption; an unscored TODAY shows
                 // the "building" hint; a past day with no Rest falls to the honest "Needs the strap" rather
@@ -3993,6 +4015,7 @@ struct TodayView: View {
                 // Inline ⓘ in the tile header (not a corner overlay) so it never sits over the value (#495).
                 accessory: { scoreInfoButton(.rest) }
             )
+            .scoreOrb(.sleep)
         case .hrv:
             // Carry the last scored night's HRV at the rollover (#543), today's wins, the carried value
             // is stamped "Last night · <date>", and a never-scored metric still shows ", ".
@@ -4314,7 +4337,7 @@ struct TodayView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Data sources")
-        .accessibilityHint("Show what WHOOPIE is synced from")
+        .accessibilityHint("Show what VITÆ is synced from")
     }
 
     /// PURE: the "Synced from: …" summary string for the collapsed footer (S5). Names the sources with
@@ -5268,29 +5291,29 @@ struct TodayView: View {
         switch rec {
         case ..<50:
             switch sleptWell {
-            case true?:  return String(localized: "Charge is low and sleep was consistent.")
-            case false?: return String(localized: "Charge is low but sleep ran short.")
-            case nil:    return String(localized: "Charge is low.")
+            case true?:  return String(localized: "Recovery is low and sleep was consistent.")
+            case false?: return String(localized: "Recovery is low but sleep ran short.")
+            case nil:    return String(localized: "Recovery is low.")
             }
         case ..<70:
             switch sleptWell {
-            case true?:  return String(localized: "Charge is steady and sleep was consistent.")
-            case false?: return String(localized: "Charge is steady but sleep ran short.")
-            case nil:    return String(localized: "Charge is steady.")
+            case true?:  return String(localized: "Recovery is steady and sleep was consistent.")
+            case false?: return String(localized: "Recovery is steady but sleep ran short.")
+            case nil:    return String(localized: "Recovery is steady.")
             }
         default:
             switch sleptWell {
-            case true?:  return String(localized: "Charge is strong and sleep was consistent.")
-            case false?: return String(localized: "Charge is strong but sleep ran short.")
-            case nil:    return String(localized: "Charge is strong.")
+            case true?:  return String(localized: "Recovery is strong and sleep was consistent.")
+            case false?: return String(localized: "Recovery is strong but sleep ran short.")
+            case nil:    return String(localized: "Recovery is strong.")
             }
         }
     }
 
     private func sleepValue(_ d: DailyMetric?) -> String {
         guard let m = d?.totalSleepMin else { return "—" }
-        let h = Int(m) / 60, mm = Int(m) % 60
-        return String(localized: "\(h)h \(mm)m")
+        let total = Int(m.rounded())  // rounded like the Sleep screen, so the two never differ by a minute
+        return String(localized: "\(total / 60)h \(total % 60)m")
     }
 
     /// #110: the Home sleep row's value is `totalSleepMin` — WHOOP's imported TST for the day, which can

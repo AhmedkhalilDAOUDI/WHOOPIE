@@ -99,6 +99,16 @@ final class WatchScoreSnapshotTests: XCTestCase {
         XCTAssertTrue(loaded.restCalibrating)
     }
 
+    /// The watch cannot link the app's formatter, so its 0-21 text is pinned to it here.
+    func testStrainTextMatchesThePhone() {
+        for stored in [0, 0.2, 38.1, 57.14, 99.9, 100] {
+            let snap = WatchScoreSnapshot(
+                charge: nil, chargeCalibrating: true, effort: stored, effortCalibrating: false,
+                rest: nil, restCalibrating: true, hr: nil, sleepSummary: "", asOf: Date(timeIntervalSince1970: 0))
+            XCTAssertEqual(snap.strainText, UnitFormatter.effortDisplay(stored, scale: .whoop))
+        }
+    }
+
     func testStorageContractMatchesWatchSideExpectation() {
         // storageKey is a fixed string all sides hard-agree on. appGroupId is dynamic (resolved from
         // the running bundle's AppGroupIdentifier Info.plist key — see WatchScoreSnapshot.swift); this

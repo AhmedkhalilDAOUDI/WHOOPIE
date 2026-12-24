@@ -186,9 +186,11 @@ struct CoupledView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     ZStack {
                         LiquidVessel(value: recovery.map { max(0, min(1, $0 / 100)) },
-                                     tint: StrandPalette.chargeColor, animated: recovery != nil)
+                                     tint: StrandPalette.chargeColor, animated: recovery != nil, orb: .recovery)
                             // A carried (not-yet-rescored) morning reads dimmed, the Today #802 idiom.
+                            #if !os(iOS)
                             .opacity(isCarryingRecovery ? 0.85 : 1)
+                            #endif
                             .frame(width: 200, height: 200)
                             // The whole hero opens the Charge breakdown (the original tap contract), so the
                             // vessel doesn't intercept the tap with its own splash — the Button owns it.
@@ -206,7 +208,7 @@ struct CoupledView: View {
         .buttonStyle(LiquidPressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(heroAccessibilityLabel)
-        .accessibilityHint("See what shaped your Charge")
+        .accessibilityHint("See what shaped your Recovery")
     }
 
     /// The centre stack over the vessel: the recovery % counting up in white over the fluid, a RECOVERY
@@ -230,7 +232,7 @@ struct CoupledView: View {
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
             }
-            Text("RECOVERY")
+            Text("Recovery").strandCase()
                 .font(StrandFont.overline)
                 .tracking(StrandFont.overlineTracking)
                 .foregroundStyle(sampled)
@@ -270,7 +272,7 @@ struct CoupledView: View {
     /// Today hero pill chrome. Reuses TodayView's word + level colour so the read stays consistent.
     private func readinessPill(_ word: String) -> some View {
         let tint = readinessTint(readinessLevel)
-        return Text(word.uppercased())
+        return Text(word.strandCaps)
             .font(StrandFont.overline)
             .tracking(StrandFont.overlineTracking)
             .foregroundStyle(tint)
@@ -296,13 +298,13 @@ struct CoupledView: View {
     private var strainCard: some View {
         card {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader("Day Strain", overline: "Effort", trailing: strainBandWord)
+                SectionHeader("Day Strain", overline: "Cardio load", trailing: strainBandWord)
                 HStack(alignment: .center, spacing: 16) {
                     // Left: the liquid vessel filled to the 0–21 Day-Strain fraction (Effort world), with the
                     // strain value counting up over the fluid — the coupled read on the classic 0–21 axis.
                     ZStack {
                         LiquidVessel(value: dayStrain21.map { max(0, min(1, $0 / 21)) },
-                                     tint: StrandPalette.effortColor, animated: dayStrain21 != nil)
+                                     tint: StrandPalette.effortColor, animated: dayStrain21 != nil, orb: .strain)
                             .frame(width: 148, height: 148)
                         Group {
                             if let s = dayStrain21 {
@@ -323,7 +325,7 @@ struct CoupledView: View {
                     // Right: the coupled stat stack, OPTIMAL range (with a liquid tube band), calories, workouts.
                     VStack(alignment: .leading, spacing: 14) {
                         optimalStat
-                        // heroStat renders `Text(title.uppercased())`, so `title` is a plain String and
+                        // heroStat renders `Text(title.strandCaps)`, so `title` is a plain String and
                         // a bare literal would NOT localize — pass the resolved localized value (the
                         // catalog already carries Calories/Workouts) so German shows KALORIEN, not CALORIES.
                         heroStat(String(localized: "Calories"),
@@ -356,7 +358,7 @@ struct CoupledView: View {
     /// 0–21 axis (Charge world). A calibrating / unscored day shows a dash and an empty tube.
     private var optimalStat: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("OPTIMAL")
+            Text("Optimal").strandCase()
                 .font(StrandFont.overline).tracking(StrandFont.overlineTracking)
                 .foregroundStyle(StrandPalette.textSecondary)
             Text(Self.optimalStrainRangeText(recovery: recovery))
@@ -379,7 +381,7 @@ struct CoupledView: View {
     /// number. Reproduced here so the coupled stat stack reads identically to the Workouts hero stats.
     private func heroStat(_ title: String, _ value: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title.uppercased())
+            Text(title.strandCaps)
                 .font(StrandFont.overline).tracking(StrandFont.overlineTracking)
                 .foregroundStyle(StrandPalette.textSecondary)
             Text(value).font(StrandFont.number(20))
@@ -403,7 +405,7 @@ struct CoupledView: View {
         } label: {
             card {
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader("Sleep performance", overline: "Last night", trailing: String(localized: "Rest"))
+                    SectionHeader("Sleep performance", overline: "Last night")
                     HStack(alignment: .center, spacing: 16) {
                         // Left: the SLEEP PERFORMANCE % as the liquid vessel (Rest world), with the score
                         // counting up over the fluid. Empty vessel when there's no scored performance.
@@ -412,7 +414,7 @@ struct CoupledView: View {
                             // this ring keeps its splash instead and lets the NavigationLink run alongside.
                             LiquidVessel(value: sleepPerformance.map { max(0, min(1, $0 / 100)) },
                                          tint: StrandPalette.restColor, animated: false,
-                                         tapPassesThrough: true)
+                                         tapPassesThrough: true, orb: .sleep)
                                 .frame(width: 88, height: 88)
                             if let p = sleepPerformance {
                                 CountUpText(value: p,
@@ -506,7 +508,7 @@ struct CoupledView: View {
     // (a coupled read of NOOP's OWN scores, same data, different lens) without the branding word. The
     // matching Android caption is byte-identical.
     private var footerCaption: some View {
-        Text("A classic one-glance read of WHOOPIE's own scores. Same data, different lens.")
+        Text("A classic one-glance read of VITÆ's own scores. Same data, different lens.")
             .font(StrandFont.footnote)
             .foregroundStyle(StrandPalette.textTertiary)
             .fixedSize(horizontal: false, vertical: true)
@@ -560,7 +562,7 @@ struct CoupledView: View {
                         } else {
                             NoopCard(padding: 18, tint: StrandPalette.chargeColor) {
                                 VStack(alignment: .leading, spacing: NoopMetrics.space2) {
-                                    Text("No Charge breakdown yet")
+                                    Text("No Recovery breakdown yet")
                                         .font(StrandFont.headline)
                                         .foregroundStyle(StrandPalette.textPrimary)
                                     Text("Wear the strap overnight to score a night first.")
@@ -582,7 +584,7 @@ struct CoupledView: View {
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(StrandPalette.chargeColor)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("How Charge is calculated")
+                                Text("How Recovery is calculated")
                                     .font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
                                 Text("The method behind the score, not today's values.")
                                     .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
@@ -597,7 +599,7 @@ struct CoupledView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("How Charge is calculated. The method behind the score.")
+                    .accessibilityLabel("How Recovery is calculated. The method behind the score.")
                 }
                 .padding(NoopMetrics.screenPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -607,7 +609,7 @@ struct CoupledView: View {
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             #endif
             .background(StrandPalette.surfaceBase.ignoresSafeArea())
-            .navigationTitle("What shaped your Charge")
+            .navigationTitle("What shaped your Recovery")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -632,7 +634,7 @@ struct CoupledView: View {
     private func calibrationCard(banked: Int) -> some View {
         let remaining = max(1, Baselines.minNightsSeed - banked)
         let countdown = ChargeBreakdownFormat.calibrationCountdown(nightsRemaining: remaining)
-        let unlock = ChargeBreakdownFormat.calibrationUnlockCopy(scoreName: String(localized: "Charge"))
+        let unlock = ChargeBreakdownFormat.calibrationUnlockCopy(scoreName: String(localized: "Recovery"))
         let progress = ChargeBreakdownFormat.calibrationProgress(banked: banked, seed: Baselines.minNightsSeed)
         return NoopCard(padding: 14, tint: StrandPalette.chargeColor) {
             HStack(alignment: .top, spacing: 12) {
@@ -668,7 +670,7 @@ struct CoupledView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Charge baseline calibrating. \(countdown), \(unlock). \(progress).")
+        .accessibilityLabel("Recovery baseline calibrating. \(countdown), \(unlock). \(progress).")
     }
 
     // MARK: Shared helpers

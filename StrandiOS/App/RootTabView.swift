@@ -123,7 +123,7 @@ struct RootTabView: View {
             tab(WhoopieHealth(), "Health", "heart", path: $tabPaths[3], scrollSignal: scrollTop[3]).tag(3)
             moreTab(path: $tabPaths[4], scrollSignal: scrollTop[4]).tag(4)
         }
-        .tint(Color(red: 0.99, green: 0.48, blue: 0.61))
+        .tint(StrandPalette.accent)
         .onChangeCompat(of: coachEnabled) { enabled in
             if !enabled && routedPillar == .coach { routedPillar = nil }
         }
@@ -426,19 +426,14 @@ struct RootTabView: View {
         NavigationStack(path: path) {
             ScreenScaffold(title: "More", onRefresh: { await repo.refresh() }) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Appearance").strandOverline()
+                    Text("Appearance").font(.headline)
                     WhoopieThemePicker()
                 }
-                NoopCard {
-                    VStack(spacing: 0) {
-                        MoreRow("Journal", "book", .journal)
-                        Divider()
-                        MoreRow("Breathe", "wind", .breathe)
-                        Divider()
-                        MoreRow("Smart alarm", "alarm", .alarms)
-                        Divider()
-                        MoreRow("Devices", "applewatch", .devices)
-                    }
+                WhoopieGroup {
+                    MoreRow("Journal", "book", .journal)
+                    MoreRow("Breathe", "wind", .breathe)
+                    MoreRow("Smart alarm", "alarm", .alarms)
+                    MoreRow("Devices", "applewatch", .devices)
                 }
                 moreSection("Insights") {
                     MoreRow("What Moves You", "wand.and.sparkles", .insightsHub)
@@ -469,7 +464,7 @@ struct RootTabView: View {
                     // reads the opt-in Documents/noop_sync.txt drop file).
                     MoreRow("Shortcuts Export", "square.and.arrow.up.fill", .shortcutsExport)
                     // The plain 4.0 vs 5.0/MG capability grid — what NOOP reads live off each strap.
-                    MoreRow("NOOP Limitations", "list.bullet.rectangle", .noopLimitations)
+                    MoreRow("VITÆ Limitations", "list.bullet.rectangle", .noopLimitations)
                 }
                 moreSection("App") {
                     // #805/#811: the v7.3.1 #766 alarm consolidation moved Smart Alarm under a single
@@ -512,20 +507,13 @@ struct RootTabView: View {
         .tabItem { Label("More", systemImage: "ellipsis") }
     }
 
-    /// One titled, COLLAPSIBLE group in the More index (S2): the app's overline (UPPERCASE) becomes a
-    /// tappable header with a disclosure chevron; tapping it expands/collapses the grouped rows card.
-    /// Insights + Body default open, Data + App default collapsed (the `expandedMoreSections` seed) so the
-    /// list is shorter at rest without dropping a single row. The grouped card is unchanged: a single
-    /// `NoopCard` holding a `VStack(spacing: 0)` whose `MoreRow`s draw their own hairlines, clipped to the
-    /// card's rounded shape so the last divider is trimmed inside the corners. Same idiom Settings/Health use.
+    /// One titled, collapsible group in the More index. Insights and Body open by default, Data and App
+    /// start collapsed (the `expandedMoreSections` seed).
     @ViewBuilder
     private func moreSection<Rows: View>(_ title: String,
                                          @ViewBuilder rows: @escaping () -> Rows) -> some View {
         let isOpen = expandedMoreSections.contains(title)
         VStack(alignment: .leading, spacing: 10) {
-            // Tappable overline header: the same ALL-CAPS tracked label as before, now with a trailing
-            // chevron that rotates open. A plain Button (not a SwiftUI DisclosureGroup) so the header keeps
-            // the exact strandOverline styling and the card layout below stays identical to before.
             Button {
                 withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)) {
                     // Persist the toggle via the CSV-backed @AppStorage so the choice survives leaving and
@@ -536,32 +524,23 @@ struct RootTabView: View {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Text(title).strandOverline()
+                    Text(LocalizedStringKey(title)).font(.headline).foregroundStyle(StrandPalette.textPrimary)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.down")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(StrandPalette.textTertiary)
                         .rotationEffect(.degrees(isOpen ? 0 : -90))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(title))
+            .accessibilityLabel(Text(LocalizedStringKey(title)))
             .accessibilityValue(Text(isOpen ? String(localized: "Expanded") : String(localized: "Collapsed")))
             .accessibilityHint(Text(isOpen ? String(localized: "Double tap to collapse") : String(localized: "Double tap to expand")))
 
             if isOpen {
-                // Zero internal padding so each MoreRow owns its own comfortable insets + height; the rows
-                // supply their own hairline separators (drawn at the bottom of every row but the last via the
-                // divider overlay) so the group reads as one continuous grouped list, matching Settings/Health.
-                NoopCard(padding: 0) {
-                    VStack(spacing: 0) { rows() }
-                        // Clip the rows column to the card's rounded shape so the last row's bottom hairline is
-                        // trimmed inside the corners (the card draws its surface in the BACKGROUND and doesn't
-                        // clip content itself, so without this the final divider would run past the rounded edge).
-                        .clipShape(RoundedRectangle(cornerRadius: NoopMetrics.cardRadius, style: .continuous))
-                }
+                WhoopieGroup { rows() }
             }
         }
     }
@@ -614,10 +593,6 @@ private enum MoreDestination: Hashable {
 }
 
 
-/// One tappable destination row in the More index. A `NavigationLink` whose label is the standard app row:
-/// the SF Symbol icon tinted `StrandPalette.accent`, the title in the body text colour, a `Spacer`, and a
-/// trailing `chevron.right` in `textTertiary`. ~44pt min height + the card's row insets keep the whole row a
-/// comfortable tap target.
 private struct MoreRow: View {
     let title: LocalizedStringKey
     let icon: String
@@ -628,37 +603,7 @@ private struct MoreRow: View {
     }
 
     var body: some View {
-        NavigationLink(value: route) {
-            HStack(spacing: 14) {
-                // Pin the icon to the accent explicitly. A plain inherited tint gets re-resolved by iOS to
-                // its default blue a beat after first render — so the icons flashed green→blue (#184). The
-                // explicit foregroundStyle on the image overrides that; the title keeps the primary colour.
-                Image(systemName: icon)
-                    .font(.system(size: 17, weight: .regular))
-                    .foregroundStyle(StrandPalette.accent)
-                    .frame(width: 26, alignment: .center)
-                Text(title)
-                    .font(StrandFont.body)
-                    .foregroundStyle(StrandPalette.textPrimary)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(StrandPalette.textTertiary)
-            }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            // Hairline under every row; the grouped container clips the last one's overflow so the bottom
-            // edge stays clean (the divider sits inside the card's rounded corners).
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(StrandPalette.hairline)
-                    .frame(height: 1)
-                    .padding(.leading, 16)
-            }
-        }
-        .buttonStyle(.plain)
+        NavigationLink(value: route) { WhoopieRow(title: Text(title), symbol: icon) }
     }
 }
 
@@ -686,9 +631,9 @@ private struct QuickActionSheet: View {
                 .padding(.top, 10)
                 .padding(.bottom, 14)
 
-            Text("QUICK ACTIONS")
+            Text("Quick actions").strandCase()
                 .font(StrandFont.overline)
-                .tracking(1.6)
+                .tracking(StrandFont.capsTracking(1.6))
                 .foregroundStyle(StrandPalette.textTertiary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
@@ -708,9 +653,8 @@ private struct QuickActionSheet: View {
         .background(
             NoopChromeSurface()
                 .overlay(alignment: .top) {
-                    // Gold hairline top edge per the bottom-sheet spec.
                     Rectangle()
-                        .fill(StrandPalette.gold.opacity(0.35))
+                        .fill(NoopVisualStyle.divider)
                         .frame(height: 1)
                 }
                 .ignoresSafeArea()

@@ -14,7 +14,7 @@ import StrandDesign
 // number. When there is no snapshot at all we show a NEUTRAL placeholder (a dash + the NOOP
 // glyph), not a zero, so an empty face never reads as "your Charge is 0".
 //
-// Families: accessoryCircular (ring + number), accessoryCorner, accessoryInline (text), and
+// Families: accessoryCircular (orb + number), accessoryCorner, accessoryInline (text), and
 // accessoryRectangular (a compact card with all three scores).
 
 // MARK: - Snapshot access
@@ -118,12 +118,6 @@ private enum ScoreReadout {
         }
     }
 
-    /// The fraction (0...1) to fill a ring/gauge with. Calibrating + missing read as an empty track.
-    var fraction: Double {
-        if case let .value(v) = self { return min(max(Double(v) / 100.0, 0), 1) }
-        return 0
-    }
-
     /// The big number, or a dash for calibrating / missing.
     var numberText: String {
         if case let .value(v) = self { return "\(v)" }
@@ -199,25 +193,21 @@ struct NOOPChargeView: View {
     // MARK: Charge tint
     //
     // Tinted to the Charge colour world only when we have a real number. A calibrating or missing
-    // Charge stays neutral so the empty ring never borrows a "good"/"bad" colour it did not earn.
+    // Charge stays neutral so the dash never borrows a "good"/"bad" colour it did not earn.
 
     private var chargeTint: Color {
         if case let .value(v) = charge { return StrandPalette.recoveryColor(Double(v)) }
         return StrandPalette.textTertiary
     }
 
-    // MARK: accessoryCircular — a ring + the Charge number
+    // MARK: accessoryCircular — the Recovery orb + its number
     //
-    // The clean NOOP ring, scaled to the watch face. WidgetKit tints accessory complications with the
-    // face's vibrant colour by default; we use a Gauge so the system renders a crisp circular ring,
-    // and tint it to the Charge colour where we have a real value. A small "cal" marker replaces the
-    // number when Charge is calibrating.
+    // The face may tint the orb with its own colour; its shape still reads. A small "cal" marker joins
+    // the dash when Charge is calibrating.
 
     private var circular: some View {
-        Gauge(value: charge.fraction, in: 0...1) {
-            // The minimumValueLabel slot stays empty; the centre carries the read-out.
-            EmptyView()
-        } currentValueLabel: {
+        ZStack {
+            ScoreOrbImage(.recovery, behindNumber: true)
             VStack(spacing: 0) {
                 Text(charge.numberText)
                     .font(StrandFont.rounded(15, weight: .semibold))
@@ -227,8 +217,6 @@ struct NOOPChargeView: View {
                 }
             }
         }
-        .gaugeStyle(.accessoryCircular)
-        .tint(chargeTint)
         // The curved label carries the recency so even the tiny circle is honest: "Charge · 2h ago"
         // when aging, plain "Charge" when fresh, a sync hint when nothing has synced.
         .widgetLabel(circularLabel)
@@ -239,11 +227,11 @@ struct NOOPChargeView: View {
     /// The circular family's curved widgetLabel. Appends the freshness once a snapshot starts aging so
     /// the number above it is never read as live; stays "Charge" while it is fresh.
     private var circularLabel: String {
-        guard let fresh = freshness else { return String(localized: "Charge") }
-        if isStale { return String(localized: "Charge · \(fresh)") }
-        // A current snapshot's label adds no information next to a live-looking ring, so keep it clean.
-        if isFreshToday { return String(localized: "Charge") }
-        return String(localized: "Charge · \(fresh)")
+        guard let fresh = freshness else { return String(localized: "Recovery") }
+        if isStale { return String(localized: "Recovery · \(fresh)") }
+        // A current snapshot's label adds no information next to a live-looking number, so keep it clean.
+        if isFreshToday { return String(localized: "Recovery") }
+        return String(localized: "Recovery · \(fresh)")
     }
 
     // MARK: accessoryCorner — number hugging the corner, "Charge" curved along the bezel
@@ -266,40 +254,40 @@ struct NOOPChargeView: View {
         case .value:
             // Real number: ride the bezel with the recency so an aging score stays honest. A current
             // snapshot keeps the plain label (semantic flag, not a display-text comparison).
-            guard let fresh = freshness, !isFreshToday else { return String(localized: "Charge") }
-            return String(localized: "Charge · \(fresh)")
+            guard let fresh = freshness, !isFreshToday else { return String(localized: "Recovery") }
+            return String(localized: "Recovery · \(fresh)")
         case .calibrating:
             // When the dash is here because the whole snapshot went stale, say so plainly rather than
             // "cal" (which means "needs more data", a different thing).
             if isStale {
                 let fresh = freshness ?? String(localized: "stale")
-                return String(localized: "Charge · \(fresh)")
+                return String(localized: "Recovery · \(fresh)")
             }
-            return String(localized: "Charge · cal")
+            return String(localized: "Recovery · cal")
         case .missing:
-            return noSnapshot ? String(localized: "Open WHOOPIE") : String(localized: "Charge")
+            return noSnapshot ? String(localized: "Open VITÆ") : String(localized: "Recovery")
         }
     }
 
     // MARK: accessoryInline — a single line of text along the top of the face
 
     private var inlineText: String {
-        if noSnapshot { return String(localized: "WHOOPIE · open on iPhone") }
+        if noSnapshot { return String(localized: "VITÆ · open on iPhone") }
         // When the snapshot has aged out we never print the old number; we say it is stale and how old.
         if isStale {
             let fresh = freshness ?? String(localized: "old")
-            return String(localized: "Charge stale · \(fresh)")
+            return String(localized: "Recovery stale · \(fresh)")
         }
         switch charge {
         case .value(let v):
             // A fresh number reads as live, so append the recency once it starts to age.
             let suffix = inlineFreshnessSuffix
-            if let hr = entry.snapshot?.hr { return String(localized: "Charge \(v) · \(hr) bpm\(suffix)") }
-            return String(localized: "Charge \(v)\(suffix)")
+            if let hr = entry.snapshot?.hr { return String(localized: "Recovery \(v) · \(hr) bpm\(suffix)") }
+            return String(localized: "Recovery \(v)\(suffix)")
         case .calibrating:
-            return String(localized: "Charge calibrating")
+            return String(localized: "Recovery calibrating")
         case .missing:
-            return String(localized: "Charge –")
+            return String(localized: "Recovery –")
         }
     }
 
@@ -320,7 +308,7 @@ struct NOOPChargeView: View {
         VStack(alignment: .leading, spacing: 3) {
             // Header: the wordmark + the snapshot age (or a sync hint when empty).
             HStack(spacing: 4) {
-                Text("WHOOPIE")
+                Text("VITÆ")
                     .font(StrandFont.rounded(11, weight: .bold))
                     .tracking(0.5)
                     .foregroundStyle(StrandPalette.textSecondary)
@@ -331,9 +319,9 @@ struct NOOPChargeView: View {
             }
             // The three scores, equal-width.
             HStack(alignment: .top, spacing: 0) {
-                scoreCell(String(localized: "Charge"), readout: charge, tint: chargeTint)
-                scoreCell(String(localized: "Effort"), readout: effort, tint: effortTint)
-                scoreCell(String(localized: "Rest"), readout: rest, tint: restTint)
+                scoreCell(String(localized: "Recovery"), orb: .recovery, readout: charge, tint: chargeTint)
+                scoreCell(String(localized: "Strain"), orb: .strain, readout: effort, text: strainText, tint: effortTint)
+                scoreCell(String(localized: "Sleep"), orb: .sleep, readout: rest, tint: restTint)
             }
         }
         .widgetAccentable()
@@ -351,10 +339,11 @@ struct NOOPChargeView: View {
 
     /// One labelled score in the rectangular card. A real value tints to its colour world; a
     /// calibrating score shows a dash plus a tiny "cal" marker; missing shows a neutral dash.
-    private func scoreCell(_ label: String, readout: ScoreReadout, tint: Color) -> some View {
+    private func scoreCell(_ label: String, orb: ScoreOrbKind, readout: ScoreReadout, text: String? = nil, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(readout.numberText)
+            HStack(spacing: 2) {
+                ScoreOrbImage(orb).frame(width: 18, height: 18)
+                Text(text ?? readout.numberText)
                     .font(StrandFont.rounded(18, weight: .semibold))
                     .foregroundStyle(readoutIsValue(readout) ? tint : StrandPalette.textTertiary)
                     .minimumScaleFactor(0.7)
@@ -380,7 +369,13 @@ struct NOOPChargeView: View {
         return false
     }
 
-    // MARK: Effort / Rest tints (rectangular only)
+    // MARK: Strain and Sleep read-outs (rectangular only)
+
+    /// Strain's 0–21 text, only while its read-out is a number (nil when stale or calibrating).
+    private var strainText: String? {
+        readoutIsValue(effort) ? entry.snapshot?.strainText : nil
+    }
+
 
     private var effortTint: Color {
         if case let .value(v) = effort { return StrandPalette.effortTint(fraction: Double(v) / 100) }
@@ -409,33 +404,33 @@ struct NOOPChargeView: View {
         // is a dash plainly so it is never mistaken for "still calibrating".
         if isStale {
             let fresh = freshness ?? String(localized: "a while ago")
-            return String(localized: "Charge out of date, last synced \(fresh). Open WHOOPIE on iPhone.")
+            return String(localized: "Recovery out of date, last synced \(fresh). Open VITÆ on iPhone.")
         }
         switch charge {
-        case .value(let v):    return String(localized: "Charge \(v) out of 100")
-        case .calibrating:     return String(localized: "Charge calibrating, needs more data")
-        case .missing:         return noSnapshot ? String(localized: "No data, open WHOOPIE on iPhone")
-                                                 : String(localized: "Charge unavailable")
+        case .value(let v):    return String(localized: "Recovery \(v) out of 100")
+        case .calibrating:     return String(localized: "Recovery calibrating, needs more data")
+        case .missing:         return noSnapshot ? String(localized: "No data, open VITÆ on iPhone")
+                                                 : String(localized: "Recovery unavailable")
         }
     }
 
     private var accessibilityRectangular: String {
-        if noSnapshot { return String(localized: "WHOOPIE. No data yet, open WHOOPIE on your iPhone to sync.") }
+        if noSnapshot { return String(localized: "VITÆ. No data yet, open VITÆ on your iPhone to sync.") }
         if isStale {
             let fresh = freshness ?? String(localized: "a while ago")
-            return String(localized: "WHOOPIE. Scores out of date, last synced \(fresh). Open WHOOPIE on iPhone to refresh.")
+            return String(localized: "VITÆ. Scores out of date, last synced \(fresh). Open VITÆ on iPhone to refresh.")
         }
-        func phrase(_ label: String, _ r: ScoreReadout) -> String {
+        func phrase(_ label: String, _ r: ScoreReadout, text: String? = nil) -> String {
             switch r {
-            case .value(let v):  return String(localized: "\(label) \(v)")
+            case .value(let v):  return "\(label) \(text ?? String(v))"
             case .calibrating:   return String(localized: "\(label) calibrating")
             case .missing:       return String(localized: "\(label) unavailable")
             }
         }
-        let chargePhrase = phrase(String(localized: "Charge"), charge)
-        let effortPhrase = phrase(String(localized: "Effort"), effort)
-        let restPhrase = phrase(String(localized: "Rest"), rest)
-        return String(localized: "WHOOPIE. \(chargePhrase), \(effortPhrase), \(restPhrase).")
+        let chargePhrase = phrase(String(localized: "Recovery"), charge)
+        let effortPhrase = phrase(String(localized: "Strain"), effort, text: strainText)
+        let restPhrase = phrase(String(localized: "Sleep"), rest)
+        return String(localized: "VITÆ. \(chargePhrase), \(effortPhrase), \(restPhrase).")
     }
 
     // Snapshot recency now comes straight from the shared contract (`freshnessText` / `isStale` on
@@ -453,8 +448,8 @@ struct NOOPChargeComplication: Widget {
             NOOPChargeView(entry: entry)
                 .containerBackground(StrandPalette.surfaceBase, for: .widget)
         }
-        .configurationDisplayName("WHOOPIE Charge")
-        .description("Your Charge (recovery) on the watch face, with Effort and Rest in the rectangular card.")
+        .configurationDisplayName("VITÆ Recovery")
+        .description("Your Recovery on the watch face, with Strain and Sleep in the rectangular card.")
         .supportedFamilies([
             .accessoryCircular,
             .accessoryCorner,

@@ -1,14 +1,16 @@
-# WHOOPIE
+# VITÆ
 
-WHOOPIE is a personal adaptation of **[NOOP by @ryanbr](https://github.com/ryanbr/noop)**. The original application, protocol work, analytics, and most of this codebase come from NOOP and its contributors. Credit for the upstream project belongs to [@ryanbr](https://github.com/ryanbr) and the contributors listed in the original history and [ATTRIBUTION.md](ATTRIBUTION.md).
+<img src="docs/assets/vitae-logo.png" alt="VITÆ" width="96">
 
-This repository adds WHOOPIE branding for Apple apps, a separate Mac demo database with synthetic history, and experimental improvements to WHOOP 5.0/MG sleep gaps, beat-interval handling, strain coverage, temperature display, and oxygen candidate aggregation. Android retains the upstream implementation.
+VITÆ is a personal adaptation of **[NOOP by @ryanbr](https://github.com/ryanbr/noop)**. The original application, protocol work, analytics, and most of this codebase come from NOOP and its contributors. Credit for the upstream project belongs to [@ryanbr](https://github.com/ryanbr) and the contributors listed in the original history and [ATTRIBUTION.md](ATTRIBUTION.md).
+
+This repository adds VITÆ branding for Apple apps, a separate Mac demo database with synthetic history, and experimental improvements to WHOOP 5.0/MG sleep gaps, beat-interval handling, strain coverage, temperature display, and oxygen candidate aggregation. Android retains the upstream implementation.
 
 The Apple builds have been compiled locally. Analytics and storage tests passed during development. The new WHOOP 5.0 behavior has not been validated with a physical strap. Demo ages and readings are synthetic wellness examples.
 
-See [WHOOPIE testing notes](docs/WHOOP5_APPLE.md). The upstream **PolyForm Noncommercial 1.0.0** license, copyright notices, and third-party licenses remain in effect. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [ATTRIBUTION.md](ATTRIBUTION.md).
+See [VITÆ testing notes](docs/WHOOP5_APPLE.md). The upstream **PolyForm Noncommercial 1.0.0** license, copyright notices, and third-party licenses remain in effect. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [ATTRIBUTION.md](ATTRIBUTION.md).
 
-WHOOPIE is independent and unofficial, with no affiliation with WHOOP, Inc.
+VITÆ is independent and unofficial, with no affiliation with WHOOP, Inc.
 
 ---
 

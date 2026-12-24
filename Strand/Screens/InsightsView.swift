@@ -75,9 +75,9 @@ struct InsightsView: View {
         /// Short segment label.
         var label: String {
             switch self {
-            case .recovery: return String(localized: "Charge")
+            case .recovery: return String(localized: "Recovery")
             case .hrv:      return "HRV"
-            case .sleep:    return String(localized: "Rest")
+            case .sleep:    return String(localized: "Sleep")
             case .rhr:      return "RHR"
             }
         }
@@ -93,9 +93,9 @@ struct InsightsView: View {
         /// The human outcome name used by BehaviorInsights.sentence.
         var outcomeName: String {
             switch self {
-            case .recovery: return String(localized: "Charge")
+            case .recovery: return String(localized: "Recovery")
             case .hrv:      return "HRV"
-            case .sleep:    return String(localized: "Rest")
+            case .sleep:    return String(localized: "Sleep")
             case .rhr:      return String(localized: "Resting HR")
             }
         }
@@ -245,7 +245,7 @@ struct InsightsView: View {
                     if behaviours.isEmpty {
                         // No journal yet, explain, without dead-ending on a paid export.
                         NoopCard {
-                            Text("Log behaviours above. After a few days of answers, WHOOPIE ranks how each one moves your charge, HRV and rest. Importing a WHOOP export (which includes its journal) backfills history instantly.")
+                            Text("Log behaviours above. After a few days of answers, VITÆ ranks how each one moves your recovery, HRV and sleep. Importing a WHOOP export (which includes its journal) backfills history instantly.")
                                 .font(StrandFont.subhead)
                                 .foregroundStyle(StrandPalette.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -304,12 +304,16 @@ struct InsightsView: View {
                         .background(StrandPalette.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
+                        #if os(iOS)
+                        Text("What moves you").font(StrandFont.headline).foregroundStyle(StrandPalette.textPrimary)
+                        #else
                         // WHOOP tappable-card title: UPPERCASE tracked white + trailing "›" chevron
                         // glyph (mirrors "HEALTH MONITOR ›"). The descriptive line stays beneath.
                         Text("WHAT MOVES YOU \u{203A}")
                             .font(StrandFont.overline).tracking(StrandFont.overlineTracking)
                             .foregroundStyle(StrandPalette.textPrimary)
-                        Text("Ranked, lag-aware: which of your habits actually move your Charge, plus your personal alcohol/caffeine dose-response.")
+                        #endif
+                        Text("Ranked, lag-aware: which of your habits actually move your Recovery, plus your personal alcohol/caffeine dose-response.")
                             .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -573,7 +577,7 @@ struct InsightsView: View {
                     Text("Run a clean personal test")
                         .font(StrandFont.headline)
                         .foregroundStyle(StrandPalette.textPrimary)
-                    Text("Pick one behaviour you log, one outcome, and a short window. WHOOPIE compares the days you log the behaviour against your behaviour-free days before the start.")
+                    Text("Pick one behaviour you log, one outcome, and a short window. VITÆ compares the days you log the behaviour against your behaviour-free days before the start.")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -876,12 +880,12 @@ struct InsightsView: View {
                                       compliance: Double) -> ExperimentConfidence {
         let pairedCount = min(baselineCount, interventionCount)
         if pairedCount >= 10, compliance >= 0.65 {
-            return .init(label: String(localized: "STRONGER SIGNAL"), tone: .positive)
+            return .init(label: String(localized: "Stronger signal").strandCaps, tone: .positive)
         }
         if pairedCount >= 5 {
-            return .init(label: String(localized: "EARLY SIGNAL"), tone: .accent)
+            return .init(label: String(localized: "Early signal").strandCaps, tone: .accent)
         }
-        return .init(label: String(localized: "LOW SIGNAL"), tone: .warning)
+        return .init(label: String(localized: "Low signal").strandCaps, tone: .warning)
     }
 
     private func experimentReading(_ snapshot: ExperimentSnapshot) -> String {
@@ -971,7 +975,7 @@ struct InsightsView: View {
 
         var progress: Double { min(1, Double(daysElapsed) / Double(max(durationDays, 1))) }
         var phaseLabel: String {
-            daysElapsed >= durationDays ? String(localized: "COMPLETE")
+            daysElapsed >= durationDays ? String(localized: "Complete").strandCaps
                                         : String(localized: "DAY \(daysElapsed)/\(durationDays)")
         }
         var phaseTone: StrandTone { daysElapsed >= durationDays ? .positive : .accent }
@@ -1152,7 +1156,7 @@ struct InsightsView: View {
             SectionHeader("Activity Cost", overline: "What each activity costs your recovery")
             if activityCosts.isEmpty {
                 NoopCard {
-                    Text("Tag a few sessions of the same activity and WHOOPIE will learn its personal recovery cost.")
+                    Text("Tag a few sessions of the same activity and VITÆ will learn its personal recovery cost.")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1200,9 +1204,9 @@ struct InsightsView: View {
                           alignment: .leading, spacing: NoopMetrics.gap) {
                     StatTile(label: "Next morning",
                              value: "\(Int(cost.meanNextMorning.rounded()))",
-                             caption: String(localized: "Charge · \(pointsLabel) pts"),
+                             caption: String(localized: "Recovery · \(pointsLabel) pts"),
                              accent: accent)
-                    StatTile(label: "Rest baseline",
+                    StatTile(label: "Sleep baseline",
                              value: "\(Int(cost.baselineMean.rounded()))",
                              caption: String(localized: "untouched days"),
                              accent: StrandPalette.textPrimary)
@@ -1266,24 +1270,24 @@ struct InsightsView: View {
         if let c = CorrelationEngine.pearson(
             CorrelationEngine.alignByDay(series("sleep_performance"), series("recovery"))) {
             out.append(.init(id: "sleep-rec",
-                             title: String(localized: "Rest ↔ Charge"),
-                             blurb: String(localized: "How closely a good night tracks next-morning charge."),
+                             title: String(localized: "Sleep ↔ Recovery"),
+                             blurb: String(localized: "How closely a good night tracks next-morning recovery."),
                              corr: c))
         }
         // HRV ↔ recovery (same day).
         if let c = CorrelationEngine.pearson(
             CorrelationEngine.alignByDay(series("hrv"), series("recovery"))) {
             out.append(.init(id: "hrv-rec",
-                             title: String(localized: "HRV ↔ Charge"),
-                             blurb: String(localized: "Heart-rate variability as the engine behind your charge score."),
+                             title: String(localized: "HRV ↔ Recovery"),
+                             blurb: String(localized: "Heart-rate variability as the engine behind your recovery score."),
                              corr: c))
         }
         // Resting HR ↔ recovery (same day), expected to be negative.
         if let c = CorrelationEngine.pearson(
             CorrelationEngine.alignByDay(series("rhr"), series("recovery"))) {
             out.append(.init(id: "rhr-rec",
-                             title: String(localized: "Resting HR ↔ Charge"),
-                             blurb: String(localized: "A lower resting heart rate usually means a higher charge."),
+                             title: String(localized: "Resting HR ↔ Recovery"),
+                             blurb: String(localized: "A lower resting heart rate usually means a higher recovery."),
                              corr: c))
         }
         // Today's recovery ↔ NEXT-day recovery (1-day lag) as a strain/carry-over proxy.
@@ -1291,8 +1295,8 @@ struct InsightsView: View {
         //  how much yesterday carries into today.)
         if let c = CorrelationEngine.lagged(x: series("recovery"), y: series("recovery"), lagDays: 1) {
             out.append(.init(id: "rec-lag",
-                             title: String(localized: "Charge → Next-day charge"),
-                             blurb: String(localized: "How much one day's charge carries into the next."),
+                             title: String(localized: "Recovery → Next-day Recovery"),
+                             blurb: String(localized: "How much one day's recovery carries into the next."),
                              corr: c))
         }
 

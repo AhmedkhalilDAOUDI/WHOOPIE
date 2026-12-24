@@ -174,7 +174,7 @@ public enum TestModeRegistry {
 
     static let recovery = TestMode(
         domain: .recovery, title: "Recovery (Charge)",
-        blurb: "Turn this on if Charge looks wrong, to see which term moved it.",
+        blurb: "Turn this on if Recovery looks wrong, to see which term moved it.",
         icon: "heart.text.square.fill", priority: .med,
         // Dropped forecastInputs: the recovery trace emits baseline/term/nilTerm/renorm/score, no forecast line.
         captures: ["chargeTermBreakdown", "baselinesPerNight", "termZScores", "nilTerm"],

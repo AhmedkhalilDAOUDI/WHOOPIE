@@ -77,7 +77,7 @@ struct NoopLimitationsView: View {
     ]
 
     var body: some View {
-        ScreenScaffold(title: "WHOOPIE Limitations", subtitle: "What each WHOOP can read") {
+        ScreenScaffold(title: "VITÆ Limitations", subtitle: "What each WHOOP can read") {
             tableCard
             legendCard
         }
@@ -88,7 +88,7 @@ struct NoopLimitationsView: View {
     private var tableCard: some View {
         NoopCard {
             VStack(alignment: .leading, spacing: 14) {
-                Text("WHAT WHOOPIE READS").font(StrandFont.overline)
+                Text("What VITÆ reads").strandCase().font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.textTertiary)
                 // Column header.
@@ -123,7 +123,7 @@ struct NoopLimitationsView: View {
     private var legendCard: some View {
         NoopCard {
             VStack(alignment: .leading, spacing: 10) {
-                Text("LEGEND").font(StrandFont.overline)
+                Text("Legend").strandCase().font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.textTertiary)
                 legendRow(.full, "Read live off the strap")

@@ -22,6 +22,13 @@ import StrandDesign
 struct TrainingLoadChart: View {
     let rows: [TrainingLoadCard.Row]
 
+    /// The iPhone accent is a rose next to the Strain rose, so the two lines need another hue there.
+    #if os(iOS)
+    static var fitnessColor: Color { StrandPalette.metricCyan }
+    #else
+    static var fitnessColor: Color { StrandPalette.gold }
+    #endif
+
     /// The x-position the cursor is hovering, in chart-local coordinates.
     @State private var hoverX: CGFloat? = nil
 
@@ -63,7 +70,7 @@ struct TrainingLoadChart: View {
             ForEach(ctlRows) { r in
                 LineMark(x: .value("Day", r.date), y: .value("CTL", r.ctl),
                          series: .value("Series", "CTL"))
-                    .foregroundStyle(StrandPalette.gold)
+                    .foregroundStyle(Self.fitnessColor)
                     .interpolationMethod(.catmullRom)
             }
             ForEach(atlRows) { r in
@@ -74,7 +81,22 @@ struct TrainingLoadChart: View {
             }
         }
         .chartYScale(domain: 0...(maxY * 1.08))
+        #if os(iOS)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
+                AxisGridLine(stroke: ChartGrid.value).foregroundStyle(ChartGrid.valueColor)
+                AxisValueLabel().foregroundStyle(StrandPalette.textTertiary).font(StrandFont.footnote)
+            }
+        }
+        .chartXAxis {
+            AxisMarks { _ in
+                AxisValueLabel().foregroundStyle(StrandPalette.textTertiary).font(StrandFont.footnote)
+            }
+        }
+        #else
         .chartYAxis { AxisMarks(position: .leading) }
+        #endif
+        .chartPlotStyle { $0.chartReveal() }
         .chartOverlay { proxy in
             GeometryReader { geo in
                 let plot = proxy.plotRectCompat(in: geo)
@@ -86,7 +108,7 @@ struct TrainingLoadChart: View {
                        let pyATL = proxy.position(forY: p.atl) {
                         let cx = px + plot.minX
                         CrosshairRule(x: cx, height: geo.size.height)
-                        HighlightDot(color: StrandPalette.gold)
+                        HighlightDot(color: Self.fitnessColor)
                             .position(x: cx, y: pyCTL + plot.minY)
                         HighlightDot(color: StrandPalette.strain100)
                             .position(x: cx, y: pyATL + plot.minY)
@@ -115,6 +137,7 @@ struct TrainingLoadChart: View {
                         }
                     }
                 }
+                .chartTouchScrub { hoverX = $0 }
             }
         }
         .accessibilityLabel(Text("Training load: chronic vs acute"))

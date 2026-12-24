@@ -54,7 +54,7 @@ public enum RhythmConsent {
         (String(localized: "Variation is normal and often benign"),
          String(localized: "Beat-to-beat timing varies for many ordinary reasons: breathing, movement, an imperfect optical reading, or the occasional extra or skipped beat that most healthy people have.")),
         (String(localized: "It is not a substitute for a professional"),
-         String(localized: "If you feel unwell or are worried about your heart, contact a qualified professional; in an emergency, your local emergency service. Do not rely on WHOOPIE.")),
+         String(localized: "If you feel unwell or are worried about your heart, contact a qualified professional; in an emergency, your local emergency service. Do not rely on VITÆ.")),
         (String(localized: "Everything stays on your device"),
          String(localized: "All of this is computed on your own device from data you already have. No heartbeat data leaves it.")),
     ]
@@ -418,7 +418,7 @@ struct RhythmView: View {
         StrandCard(padding: 18, tint: StrandPalette.restColor) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("LAST NIGHT").strandOverline()
+                    Text("Last night").strandOverline()
                     Spacer()
                     ScoreStatePill(confidenceState, text: confidenceText)
                 }
@@ -455,7 +455,7 @@ struct RhythmView: View {
                 Text(label)
                     .font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
-                    .textCase(.uppercase)
+                    .strandCase()
                     .foregroundStyle(StrandPalette.textTertiary)
                 Spacer()
                 Text(percent(frac))
@@ -472,7 +472,7 @@ struct RhythmView: View {
     private var plotCard: some View {
         StrandCard(padding: 18, tint: StrandPalette.restColor) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("BEAT-TO-BEAT SCATTER").strandOverline()
+                Text("Beat-to-beat scatter").strandOverline()
                 ZStack {
                     ScenicHeroBackground(domain: .rest, starCount: 36)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -493,19 +493,19 @@ struct RhythmView: View {
 
     private var statsCard: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
-            SectionHeader("The numbers", overline: "DESCRIPTIVE STATS")
+            SectionHeader("The numbers", overline: "Descriptive stats")
             HStack(spacing: NoopMetrics.gap) {
-                StatTile(label: "SHORT AXIS",
+                StatTile(label: "Short axis",
                          value: fmt(headlineWindow?.sd1, "%.0f"),
                          caption: String(localized: "SD1 · ms"),
                          accent: StrandPalette.restBright)
-                StatTile(label: "LONG AXIS",
+                StatTile(label: "Long axis",
                          value: fmt(headlineWindow?.sd2, "%.0f"),
                          caption: String(localized: "SD2 · ms"),
                          accent: StrandPalette.restColor)
             }
             HStack(spacing: NoopMetrics.gap) {
-                StatTile(label: "CLOUD SHAPE",
+                StatTile(label: "Cloud shape",
                          value: fmt(headlineWindow?.sd1sd2, "%.2f"),
                          caption: String(localized: "SD1:SD2 ratio"),
                          accent: StrandPalette.metricCyan)
@@ -519,7 +519,7 @@ struct RhythmView: View {
                          value: percent(headlineWindow?.ectopicFraction),
                          caption: String(localized: "of beats"),
                          accent: StrandPalette.restColor)
-                StatTile(label: "BEATS READ",
+                StatTile(label: "Beats read",
                          value: headlineWindow.map { "\($0.nBeats)" } ?? "—",
                          caption: String(localized: "clean intervals"),
                          accent: StrandPalette.textSecondary)
@@ -556,7 +556,7 @@ struct RhythmView: View {
         StrandCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text("How this is measured").strandOverline()
-                Text("During quiet, still, resting windows, WHOOPIE looks at the timing between your heartbeats (R-R intervals) and draws their Poincaré scatter. From the cloud it computes its short and long axes (SD1, SD2) and a few plain regularity numbers. Movement and noisy windows are skipped, not shown. These are transparent, published descriptive statistics: a picture of your timing, never a clinical measurement.")
+                Text("During quiet, still, resting windows, VITÆ looks at the timing between your heartbeats (R-R intervals) and draws their Poincaré scatter. From the cloud it computes its short and long axes (SD1, SD2) and a few plain regularity numbers. Movement and noisy windows are skipped, not shown. These are transparent, published descriptive statistics: a picture of your timing, never a clinical measurement.")
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)

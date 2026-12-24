@@ -133,6 +133,20 @@ struct CompareView: View {
         StrandPalette.metricAmber,   // amber
     ]
 
+    /// On iOS the three scores keep the colour they have everywhere else, whatever slot they sit in.
+    private static func seriesColor(_ metric: MetricDescriptor, slot: Int) -> Color {
+        #if os(iOS)
+        switch metric.key {
+        case "recovery": return StrandPalette.chargeColor
+        case "sleep_performance": return StrandPalette.restColor
+        case "strain": return StrandPalette.effortColor
+        default: return [Color.white, StrandPalette.metricCyan, StrandPalette.metricPurple, StrandPalette.metricAmber][slot % 4]
+        }
+        #else
+        return seriesPalette[slot % seriesPalette.count]
+        #endif
+    }
+
     /// Default starter selection (falls back gracefully if a key is missing).
     private static let defaultKeys = ["recovery", "sleep_performance", "weight"]
 
@@ -243,7 +257,7 @@ struct CompareView: View {
             let rows = slice(full, effectiveRange(full))
             return CompareSeries(
                 metric: metric,
-                color: Self.seriesPalette[idx % Self.seriesPalette.count],
+                color: Self.seriesColor(metric, slot: idx),
                 rows: rows
             )
         }
@@ -423,7 +437,7 @@ struct CompareView: View {
 
     private func colorFor(_ metric: MetricDescriptor) -> Color {
         guard let idx = selected.firstIndex(of: metric) else { return StrandPalette.textSecondary }
-        return Self.seriesPalette[idx % Self.seriesPalette.count]
+        return Self.seriesColor(metric, slot: idx)
     }
 
     private func toggle(_ metric: MetricDescriptor) {
@@ -475,7 +489,7 @@ struct CompareView: View {
                     // accent tying the legend to the real series. Static, decorative (the min/max text
                     // + colour swatch carry the meaning for VoiceOver).
                     LiquidVessel(value: s.rows.last.map { s.normalized($0.value) },
-                                 tint: s.color, animated: false)
+                                 tint: s.color, animated: false, orb: ScoreOrbKind(metricKey: s.metric.key))
                         .frame(width: 22, height: 22)
                         .accessibilityHidden(true)
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
@@ -955,10 +969,11 @@ private struct OverlayChart: View {
         }
         .chartForegroundStyleScale(range: series.map(\.color))
         .chartYScale(domain: 0...1)
+        .chartPlotStyle { $0.chartReveal() }
         .chartYAxis {
             // Normalized axis — label endpoints as low/high rather than raw numbers.
             AxisMarks(position: .leading, values: [0.0, 0.5, 1.0]) { value in
-                AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
+                AxisGridLine(stroke: ChartGrid.value).foregroundStyle(ChartGrid.valueColor)
                 AxisValueLabel {
                     if let d = value.as(Double.self) {
                         Text(d == 0 ? "low" : d == 1 ? "high" : "mid")
@@ -973,7 +988,7 @@ private struct OverlayChart: View {
         // two marks land in one calendar day and print the same date on top of itself.
         .chartXAxis {
             AxisMarks(values: axisDays) { _ in
-                AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
+                AxisGridLine(stroke: ChartGrid.time).foregroundStyle(StrandPalette.hairline.opacity(0.4))
                 AxisValueLabel(format: ChartAxisDays.labelFormat(for: axisDays))
                     .foregroundStyle(StrandPalette.textTertiary)
                     .font(StrandFont.footnote)

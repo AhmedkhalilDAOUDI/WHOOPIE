@@ -147,7 +147,6 @@ public extension View {
 public struct StrandPressableButtonStyle: ButtonStyle {
     public var cornerRadius: CGFloat
     public var scale: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(cornerRadius: CGFloat = NoopMetrics.cardRadius, scale: CGFloat = 0.985) {
         self.cornerRadius = cornerRadius
@@ -157,14 +156,13 @@ public struct StrandPressableButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         return configuration.label
-            .scaleEffect(reduceMotion ? 1 : (pressed ? scale : 1))
-            .opacity(reduceMotion && pressed ? 0.82 : 1)
+            .pressFeedback(pressed, scale: scale, dim: 0.88)
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(StrandPalette.hairlineStrong, lineWidth: 1)
                     .opacity(pressed ? 1 : 0)
             )
-            .animation(StrandMotion.interactive, value: pressed)
+            .animation(StrandMotion.press(pressed), value: pressed)
             .contentShape(Rectangle())
     }
 }
@@ -175,7 +173,6 @@ public struct StrandPressableButtonStyle: ButtonStyle {
 public struct StrandPressableModifier: ViewModifier {
     public var cornerRadius: CGFloat
     public var scale: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var pressed = false
 
     public init(cornerRadius: CGFloat = NoopMetrics.cardRadius, scale: CGFloat = 0.985) {
@@ -185,14 +182,13 @@ public struct StrandPressableModifier: ViewModifier {
 
     public func body(content: Content) -> some View {
         content
-            .scaleEffect(reduceMotion ? 1 : (pressed ? scale : 1))
-            .opacity(reduceMotion && pressed ? 0.82 : 1)
+            .pressFeedback(pressed, scale: scale, dim: 0.88)
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(StrandPalette.hairlineStrong, lineWidth: 1)
                     .opacity(pressed ? 1 : 0)
             )
-            .animation(StrandMotion.interactive, value: pressed)
+            .animation(StrandMotion.press(pressed), value: pressed)
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
                     .updating($pressed) { _, state, _ in state = true }

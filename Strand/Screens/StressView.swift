@@ -793,16 +793,19 @@ struct WhoopieStressMeter: View {
             HStack {
                 Label("Stress monitor", systemImage: "waveform.path.ecg")
                     .font(.headline)
+                    .foregroundStyle(StrandPalette.textPrimary)
                 Spacer()
                 if compact {
-                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
             }
             if compact {
                 HStack(spacing: 16) {
                     dial(size: 116)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(model.band.title).font(.caption.bold()).foregroundStyle(accent)
+                        Text(model.band.title.localizedCapitalized).font(.headline).foregroundStyle(accent)
+                            .accessibilityHidden(true)
                         dateLabel
                         history
                     }
@@ -818,7 +821,7 @@ struct WhoopieStressMeter: View {
                 .font(.subheadline)
                 Text(model.explanation)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(StrandPalette.textSecondary)
                 if model.fullTrend.count > 1 {
                     Divider()
                     Text("Last \(min(model.fullTrend.count, 14)) readings")
@@ -828,15 +831,17 @@ struct WhoopieStressMeter: View {
                 }
             }
         }
-        .padding(16)
-        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.10), lineWidth: 1))
+        .whoopieCard()
     }
 
+    /// Names the day of the reading, so an old score never passes for a current one.
     private var dateLabel: some View {
-        Text(verbatim: model.scoreDay)
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
+        let date = hubDay(model.scoreDay)
+        let today = model.scoreDay == Repository.logicalDayKey(Date())
+        return Text(today ? String(localized: "Today")
+                    : date?.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) ?? model.scoreDay)
+            .font(.subheadline)
+            .foregroundStyle(StrandPalette.textSecondary)
     }
 
     private var history: some View {
@@ -892,12 +897,11 @@ struct WhoopieStressMeter: View {
             }
             VStack(spacing: 2) {
                 Text(StressTrace.formatLevel(model.score))
-                    .font(StrandFont.rounded(size * 0.24, weight: .semibold))
+                    .font(.system(size: size * 0.24, weight: .semibold))
                     .monospacedDigit()
                 if !compact {
-                    Text(model.band.title)
-                        .font(.caption.bold())
-                        .tracking(1.2)
+                    Text(model.band.title.localizedCapitalized)
+                        .font(.headline)
                         .foregroundStyle(accent)
                 }
             }
@@ -905,7 +909,7 @@ struct WhoopieStressMeter: View {
         .frame(width: size, height: size)
         .frame(height: size * 0.87, alignment: .top)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Stress \(StressTrace.formatLevel(model.score)) of 3, \(model.band.title)")
+        .accessibilityLabel("Stress \(StressTrace.formatLevel(model.score)) of 3, \(model.band.title.localizedCapitalized)")
     }
 }
 #endif

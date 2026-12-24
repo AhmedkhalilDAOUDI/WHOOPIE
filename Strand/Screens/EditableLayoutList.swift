@@ -11,6 +11,8 @@ where Item: Identifiable & Equatable, Options: View {
     let title: (Item) -> String
     let subtitle: (Item) -> String?
     let icon: (Item) -> String
+    /// Stored metric key of an item that is a daily score, which shows its orb instead of `icon`.
+    var scoreKey: (Item) -> String? = { _ in nil }
     let tint: (Item) -> Color
     let configurationLabel: (Item) -> String?
     let onConfigure: (Item) -> Void
@@ -37,6 +39,7 @@ where Item: Identifiable & Equatable, Options: View {
                         title: title(item),
                         subtitle: subtitle(item),
                         icon: icon(item),
+                        scoreKey: scoreKey(item),
                         tint: tint(item),
                         configurationLabel: configurationLabel(item),
                         isVisible: true,
@@ -124,6 +127,7 @@ where Item: Identifiable & Equatable, Options: View {
             title: title(item),
             subtitle: subtitle(item),
             icon: icon(item),
+            scoreKey: scoreKey(item),
             tint: tint(item),
             configurationLabel: configurationLabel(item),
             isVisible: false,
@@ -168,6 +172,7 @@ private struct EditableLayoutRow: View {
     let title: String
     let subtitle: String?
     let icon: String
+    let scoreKey: String?
     let tint: Color
     let configurationLabel: String?
     let isVisible: Bool
@@ -181,9 +186,10 @@ private struct EditableLayoutRow: View {
                 .fill(StrandPalette.surfaceInset)
                 .frame(width: NoopMetrics.space8, height: NoopMetrics.space8)
                 .overlay {
-                    Image(systemName: icon)
-                        .font(StrandFont.subhead.weight(.semibold))
-                        .foregroundStyle(isVisible ? tint : StrandPalette.textTertiary)
+                    MetricGlyph(key: scoreKey, symbol: icon, orbSize: NoopMetrics.space8) {
+                        $0.font(StrandFont.subhead.weight(.semibold))
+                            .foregroundStyle(isVisible ? tint : StrandPalette.textTertiary)
+                    }
                 }
                 .accessibilityHidden(true)
 

@@ -12,7 +12,11 @@ Two independent problems, both covered here:
    language's translation is missing from the String Catalog / strings.xml.
    Reported as MISSING_<LANG>.
 
-Target languages: de, es, fr, pt-PT (the focus set). English is the source
+The Apple apps ship in English only, so --ci checks one thing there: that English
+is the only language built and is complete (`apple_english_problems`). The Apple
+translations are kept in the catalogs but are not built and not audited.
+
+Android target languages: de, es, fr, pt-PT (the focus set). English is the source
 language and is not checked for itself.
 
 Read-only. Prints a report; does not modify any file. Re-runnable, and the
@@ -33,7 +37,8 @@ from pathlib import Path
 from typing import Callable
 
 ROOT = Path(__file__).resolve().parent.parent
-LANGS = ["de", "es", "fr", "pt-PT"]
+LANGS = ["de", "es", "fr", "pt-PT"]  # Android
+APPLE_LANGS: list[str] = []  # English only
 ANDROID_LOCALE_DIRS = {
     "de": "values-de",
     "es": "values-es",
@@ -1197,7 +1202,7 @@ def catalog_lookup(cat: dict, key: str) -> dict | None:
 def scan_ios(read: Reader | None = None) -> tuple[list[tuple[str, int, str]], dict[str, list[str]]]:
     read = read or _disk_read
     hardcoded: list[tuple[str, int, str]] = []  # not in any catalog at all
-    lang_gaps: dict[str, list[str]] = {lang: [] for lang in LANGS}
+    lang_gaps: dict[str, list[str]] = {lang: [] for lang in APPLE_LANGS}
     # Discovered with THIS reader, so a base-ref scan uses the names as they were at that ref.
     custom_calls = swift_custom_call_pattern(swift_localized_key_call_names(read))
 
@@ -1232,7 +1237,7 @@ def scan_ios(read: Reader | None = None) -> tuple[list[tuple[str, int, str]], di
                         continue
                     if entry.get("shouldTranslate") is False:
                         continue
-                    for lang in LANGS:
+                    for lang in APPLE_LANGS:
                         if not _is_translated(entry, lang):
                             lang_gaps[lang].append(f"{catalog_path.relative_to(ROOT).as_posix()} :: {literal!r}")
     for lang in lang_gaps:
@@ -1327,32 +1332,8 @@ def _has_translatable_words(text: str) -> bool:
     return len(re.findall(r"[^\W\d_]{2,}", stripped, flags=re.UNICODE)) >= 2
 
 
-def _ios_echoed_counts() -> dict[str, int]:
-    """`<catalog> <lang> -> count` of xcstrings localizations marked `translated` whose value IS the
-    English key (in a String Catalog the key is the source string)."""
-    counts: dict[str, int] = {}
-    for _dirs, catalog_path in CATALOGS:
-        if not catalog_path.is_file():
-            continue
-        try:
-            cat = json.loads(catalog_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        rel = catalog_path.relative_to(ROOT).as_posix()
-        for key, entry in (cat.get("strings") or {}).items():
-            if not _has_translatable_words(key):
-                continue
-            for lang, unit in (entry.get("localizations") or {}).items():
-                if lang == "en":
-                    continue
-                su = unit.get("stringUnit") or {}
-                if su.get("state") == "translated" and su.get("value") == key:
-                    counts[f"{rel} {lang}"] = counts.get(f"{rel} {lang}", 0) + 1
-    return counts
-
-
 def _android_echoed_counts() -> dict[str, int]:
-    """Android twin of `_ios_echoed_counts`: `values-<locale>/strings.xml` entries whose value is the
+    """`values-<locale>/strings.xml` entries whose value is the
     base `values/strings.xml` value VERBATIM. Android keys are identifiers, not the source text, so the
     echo is `locale_value == base_value` (not value == key), and the translatable-words floor is applied
     to the BASE value (the English copy)."""
@@ -1382,8 +1363,8 @@ def _android_echoed_counts() -> dict[str, int]:
 
 
 def echoed_translation_counts() -> dict[str, int]:
-    """`<catalog-or-strings.xml> <lang> -> count` of localizations that are still the English source, on
-    BOTH platforms.
+    """`<strings.xml> <lang> -> count` of Android localizations that are still the English source. The
+    Apple apps are English-only, so their catalogs are not counted.
 
     The hole this closes: the coverage gate asks whether a key EXISTS in a language, never whether the
     value differs from the source. A catalog can therefore be 100% "complete" while a German reader sees
@@ -1395,10 +1376,9 @@ def echoed_translation_counts() -> dict[str, int]:
     brand ("Apple Health"), a design-system label ("Headline / Semibold 17") or a term of art
     legitimately reads the same in every language — which is why this RATCHETS against a baseline instead
     of demanding zero: the gate's job is to stop the number GROWING, and the residue is a work list to
-    draw down by hand. iOS/xcstrings keys are disjoint from Android strings.xml paths, so the two merge
-    without collision.
+    draw down by hand.
     """
-    return {**_ios_echoed_counts(), **_android_echoed_counts()}
+    return _android_echoed_counts()
 
 
 def echo_allowance() -> dict[str, int]:
@@ -1478,29 +1458,28 @@ def ref_reader(ref: str) -> Reader:
     return read
 
 
-def apple_missing_and_format_gaps(
-    read: Reader | None = None,
-) -> tuple[dict[tuple[str, str], set[str]], dict[tuple[str, str], set[str]]]:
-    """Per (catalog, lang): the set of catalog keys missing a translation, and
-    the set of catalog keys whose translated printf arguments don't match."""
-    read = read or _disk_read
-    missing: dict[tuple[str, str], set[str]] = {}
-    formats: dict[tuple[str, str], set[str]] = {}
+#: A catalog key that is an identifier, not English copy ("appearance.light"): without an English value
+#: the app would show the identifier itself.
+SEMANTIC_KEY_PATTERN = re.compile(r"[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+")
+
+
+def apple_english_problems() -> list[str]:
+    """What an English-only Apple build needs. A sentence missing from a catalog is NOT a problem: the key
+    is the English text, so the app shows it correctly."""
+    problems: list[str] = []
+    project = (ROOT / "project.yml").read_text(encoding="utf-8")
+    if not re.search(r"^    XCSTRINGS_LANGUAGES_TO_COMPILE: en$", project, re.M):
+        problems.append("project.yml no longer limits the build to English (XCSTRINGS_LANGUAGES_TO_COMPILE: en)")
     for _dirs, catalog_path in CATALOGS:
-        cat_text = read(catalog_path)
-        cat = json.loads(cat_text) if cat_text else {"strings": {}}
-        rel = str(catalog_path.relative_to(ROOT))
-        for lang in LANGS:
-            keys_missing = {
-                key for key, entry in cat.get("strings", {}).items()
-                if entry.get("shouldTranslate") is not False and not _is_translated(entry, lang)
-            }
-            if keys_missing:
-                missing[(rel, lang)] = keys_missing
-            fmt_gaps = set(apple_format_gaps(cat, lang))
-            if fmt_gaps:
-                formats[(rel, lang)] = fmt_gaps
-    return missing, formats
+        rel = catalog_path.relative_to(ROOT).as_posix()
+        cat = load_catalog(catalog_path)
+        # The project setting does not reach Swift packages, so a package catalog must hold English only.
+        if rel.startswith("Packages/") and shipped_apple_langs(cat):
+            problems.append(f"{rel} would ship {sorted(shipped_apple_langs(cat))}")
+        problems += [f"{rel}: English placeholders differ from the key {key!r}" for key in apple_format_gaps(cat, "en")]
+        problems += [f"{rel}: {key!r} has no English text" for key, entry in cat.get("strings", {}).items()
+                     if SEMANTIC_KEY_PATTERN.fullmatch(key) and not _is_translated(entry, "en")]
+    return problems
 
 
 def ci_check(base_ref: str) -> int:
@@ -1587,69 +1566,20 @@ def ci_check(base_ref: str) -> int:
     else:
         print("  OK no localized Android string is assembled by concatenation")
 
-    print(f"\n--- Apple: no new un-extracted UI copy or focus-locale gaps vs {base_ref} ---")
-    cur_ios, _cur_ios_lang_gaps = scan_ios()
-    ios_found = {(p, lit) for p, _line, lit in cur_ios}
-    base_ios_keys = {(path, literal) for path, _line, literal in scan_ios(base_read)[0]}
-    exempt_ios = baseline["ios"] | base_ios_keys
-    new_ios = [f for f in cur_ios if (f[0], f[2]) not in exempt_ios]
-    if new_ios:
+    print("\n--- Apple: English is the only language built, and it is complete ---")
+    problems = apple_english_problems()
+    if problems:
         failed = True
-        print(f"FAIL {len(new_ios)} new literal(s) absent from their target catalog:")
-        for path, line, literal in new_ios[:30]:
-            print(f"  {path}:{line}: {literal!r}")
+        print(f"FAIL {len(problems)} problem(s):")
+        for problem in problems[:30]:
+            print(f"  {problem}")
     else:
-        note = f" ({len(ios_found)} pre-existing, tracked in the baseline or on {base_ref})" if ios_found else ""
-        print(f"  OK no new un-extracted literals{note}")
-    ios_fixed = baseline["ios"] - ios_found
-    if ios_fixed:
-        print(f"  {len(ios_fixed)} baseline entr(y/ies) no longer found — run --update-baseline to shrink the backlog")
+        print("  OK English only")
     allowance = extra_locale_allowance()
-    extra_apple_gaps: dict[str, int] = {}
-    cur_missing, cur_fmt = apple_missing_and_format_gaps()
-    base_missing, base_fmt = apple_missing_and_format_gaps(base_read)
-    for _dirs, catalog_path in CATALOGS:
-        rel = str(catalog_path.relative_to(ROOT))
-        # #844: count the shipped locales OUTSIDE the focus set while the catalog is already parsed,
-        # and gate them below. Reloading each catalog for a second pass wasted a full re-parse of a
-        # 3255-string file. Deliberately disk-based like the rest of this ratchet (not base_ref-diffed
-        # like the LANGS check below): the allowance file is already the mechanism that keeps a main-side
-        # change here from spreading to unrelated PRs, by tracking a target count instead of demanding
-        # zero, so it doesn't need base_ref's protection on top.
-        cat = load_catalog(catalog_path)
-        for extra in sorted(shipped_apple_langs(cat) - set(LANGS)):
-            extra_apple_gaps[f"{rel}:{extra}"] = sum(
-                1 for v in cat.get("strings", {}).values()
-                if v.get("shouldTranslate") is not False and not _is_translated(v, extra)
-            )
-            # COVERAGE for these locales is ratcheted, because they carry inherited gaps that would
-            # red-check every open PR. FORMAT is not: a specifier the translation drops or invents is
-            # a runtime substitution bug, not a gap, and it is exactly as broken in Russian as in
-            # German. Checking it only for LANGS left zh, it, ru and pl free to ship a dropped `%@`
-            # through a green board, which is how `%lld app%@ on` and `%lld frame%@ captured this
-            # session.` kept a Russian mismatch each for as long as they existed. Zero tolerance
-            # here is affordable because the count across every catalogue and every locale is now 0.
-            extra_format_gaps = apple_format_gaps(cat, extra)
-            if extra_format_gaps:
-                failed = True
-                print(f"FAIL {catalog_path.relative_to(ROOT)} {extra}: "
-                      f"{len(extra_format_gaps)} format mismatch(es): {extra_format_gaps[:10]}")
-        for lang in LANGS:
-            key = (rel, lang)
-            new_missing = sorted(cur_missing.get(key, set()) - base_missing.get(key, set()))
-            if new_missing:
-                failed = True
-                print(f"FAIL {rel} {lang}: {len(new_missing)} new missing translation(s): {new_missing[:30]}")
-            else:
-                print(f"  OK {rel} {lang}")
-            new_fmt_gap = sorted(cur_fmt.get(key, set()) - base_fmt.get(key, set()))
-            if new_fmt_gap:
-                failed = True
-                print(f"FAIL {rel} {lang}: {len(new_fmt_gap)} new format mismatch(es): {new_fmt_gap[:10]}")
 
     # A key that EXISTS in a language still says nothing about whether it was TRANSLATED. This section is
     # the difference between "complete" and "translated": it counts localizations whose value is the
-    # English source verbatim, on BOTH platforms. See `echoed_translation_counts`.
+    # English source verbatim, on Android. See `echoed_translation_counts`.
     print("\n--- Translations that are still the English source (ratcheting allowance) ---")
     echo_failed = False
     echoes = echoed_translation_counts()
@@ -1681,15 +1611,6 @@ def ci_check(base_ref: str) -> int:
     locale_failed = False
     improved: list[str] = []
     seen_targets: set[str] = set()
-    for target, missing in sorted(extra_apple_gaps.items()):
-        seen_targets.add(target)
-        allowed = allowance.get(target, 0)
-        if missing > allowed:
-            failed = True
-            locale_failed = True
-            print(f"FAIL {target}: missing={missing} exceeds the allowance of {allowed}")
-        elif missing < allowed:
-            improved.append(f"{target}: {allowed} -> {missing}")
     base_path = ROOT / "android/app/src/main/res/values/strings.xml"
     base_keys = set(re.findall(r'<(?:string|plurals) name="([^"]+)"', base_path.read_text(encoding="utf-8")))
     for locale_dir in shipped_android_locale_dirs():
@@ -1820,7 +1741,7 @@ def main() -> int:
                 print(f"  ... and {len(hardcoded) - 25} more (use --full)")
 
         print("\n=== Apple: catalog keys present but not translated, per language ===")
-        for lang in LANGS:
+        for lang in APPLE_LANGS:
             entries = lang_gaps[lang]
             print(f"  {lang}: {len(entries)} gap(s)")
             if args.full:

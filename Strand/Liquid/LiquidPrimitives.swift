@@ -320,6 +320,8 @@ struct LiquidVessel: View {
     /// instead, so both happen: the liquid still splashes and the link still pushes. Default false
     /// keeps every standalone vessel byte-identical (#1995).
     var tapPassesThrough: Bool = false
+    /// Set when the value is a daily score. iPhone then draws that score's orb in place of the ring.
+    var orb: ScoreOrbKind?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var motion = NoopMotionState.shared
@@ -330,17 +332,48 @@ struct LiquidVessel: View {
 
     // The custom init exists to seed `_sim` from `value`, which also means the memberwise init is NOT
     // synthesised: any new stored property has to be threaded through here or callers cannot pass it.
-    init(value: Double?, tint: Color, animated: Bool = true, tapPassesThrough: Bool = false) {
+    init(value: Double?, tint: Color, animated: Bool = true, tapPassesThrough: Bool = false,
+         orb: ScoreOrbKind? = nil) {
         self.value = value
         self.tint = tint
         self.animated = animated
         self.tapPassesThrough = tapPassesThrough
+        self.orb = orb
         _sim = State(initialValue: LiquidSim(target: value ?? 0))
     }
 
     var body: some View {
+        #if os(iOS)
+        if let orb { scoreOrb(orb) } else { ring }
+        #else
+        ring
+        #endif
+    }
+
+    @ViewBuilder private var ring: some View {
         if animated && !motion.poseStill(reduceMotion) { gauge } else { staticGauge }
     }
+
+    #if os(iOS)
+    /// Live where the ring would be animated, a still frame otherwise.
+    private func scoreOrb(_ kind: ScoreOrbKind) -> some View {
+        GeometryReader { box in
+            let side = min(box.size.width, box.size.height)
+            Group {
+                if animated {
+                    // The live orb's body spans 73% of its canvas, so the canvas is larger than the frame.
+                    WhoopieParticleView(metric: WhoopieMetric(kind)).frame(width: side * 1.24, height: side * 1.24)
+                        .overlay { OrbShade().frame(width: side, height: side) }
+                } else {
+                    ScoreOrbImage(kind, behindNumber: side > 60)
+                }
+            }
+            .position(x: box.size.width / 2, y: box.size.height / 2)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .contentShape(Circle())
+    }
+    #endif
 
     /// The live gauge: the fill eases in from empty and to each new value, then the ring holds still.
     ///
@@ -525,10 +558,7 @@ extension View {
 /// touch of dimming. Cheap (a transform), so it's free on static cards and makes every tap feel physical.
 struct LiquidPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.975 : 1)
-            .opacity(configuration.isPressed ? 0.86 : 1)
-            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+        configuration.label.pressFeedback(configuration.isPressed, scale: 0.975, dim: 0.86)
     }
 }
 
@@ -555,6 +585,40 @@ struct CountUpNumber: View, Animatable {
     }
 }
 
+// MARK: - MetricGlyph
+
+extension ScoreOrbKind {
+    /// The orb for a stored metric key, nil for every metric that is not a daily score.
+    init?(metricKey: String?) {
+        switch metricKey {
+        case HeroRingMetric.charge: self = .recovery
+        case HeroRingMetric.effort: self = .strain
+        case HeroRingMetric.rest: self = .sleep
+        default: return nil
+        }
+    }
+}
+
+/// A metric's icon in a list or tile: its orb on iPhone when it is a daily score, its symbol otherwise.
+struct MetricGlyph<Symbol: View>: View {
+    let key: String?
+    let symbol: String
+    let orbSize: CGFloat
+    @ViewBuilder let style: (Image) -> Symbol
+
+    var body: some View {
+        #if os(iOS)
+        if let orb = ScoreOrbKind(metricKey: key) {
+            ScoreOrbImage(orb).frame(width: orbSize, height: orbSize)
+        } else {
+            style(Image(systemName: symbol))
+        }
+        #else
+        style(Image(systemName: symbol))
+        #endif
+    }
+}
+
 // MARK: - LiquidScoreGauge — Home hero score instrument (shared)
 
 /// The liquid score gauge used on Today (`HeroScoreCell`): a `LiquidVessel` fill with a count-up centre
@@ -576,6 +640,7 @@ struct LiquidScoreGauge: View {
     var captionColor: Color = StrandPalette.textTertiary
     /// Forwarded to `LiquidVessel` so a gauge inside a link still splashes AND still navigates (#1995).
     var tapPassesThrough: Bool = false
+    var orb: ScoreOrbKind?
 
     @State private var shown: Double = 0
 
@@ -586,7 +651,7 @@ struct LiquidScoreGauge: View {
     var body: some View {
         ZStack {
             LiquidVessel(value: frac, tint: tint, animated: animated,
-                         tapPassesThrough: tapPassesThrough)
+                         tapPassesThrough: tapPassesThrough, orb: orb)
                 .frame(width: diameter, height: diameter)
             VStack(spacing: captionText == nil ? 0 : 1) {
                 Group {

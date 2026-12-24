@@ -59,7 +59,7 @@ struct CoachView: View {
 
     var body: some View {
         ScreenScaffold(title: "Coach",
-                       subtitle: "Ask about your charge, effort, rest and workouts, grounded in your own numbers.",
+                       subtitle: "Ask about your recovery, strain, sleep and workouts, grounded in your own numbers.",
                        // Liquid finish: the same full-bleed day-of-sky backdrop Today + the other liquid
                        // tabs carry, so Coach sits in one atmosphere. Static + non-interactive; the frosted
                        // message/setup cards below sit on the opaque canvas and stay legible.
@@ -536,12 +536,16 @@ struct CoachView: View {
                 Spacer(minLength: 48)
                 Text(message.text)
                     .font(StrandFont.body)
+                    #if os(iOS)
+                    .foregroundStyle(StrandPalette.goldDeepText)
+                    #else
                     .foregroundStyle(StrandPalette.surfaceBase)
+                    #endif
                     .textSelection(.enabled)
                     .multilineTextAlignment(.leading)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(StrandPalette.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(StrandPalette.accentFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .frame(maxWidth: 520, alignment: .trailing)
             }
             .accessibilityElement(children: .combine)
@@ -599,6 +603,7 @@ struct CoachView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .frostedCardSurface(tint: StrandPalette.chargeColor, cornerRadius: 16)
+        .borderBeam(active: true, cornerRadius: 16)
         .frame(maxWidth: 320, alignment: .leading)
         .accessibilityLabel("Coach is thinking")
     }
@@ -792,7 +797,7 @@ struct CoachView: View {
                 }
                 .frame(width: 44, height: 38)
                 .foregroundStyle(StrandPalette.goldDeepText)
-                .background(StrandPalette.accent,
+                .background(StrandPalette.accentFill,
                             in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)

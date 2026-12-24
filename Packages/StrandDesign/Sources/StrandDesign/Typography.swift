@@ -7,6 +7,7 @@ import AppKit
 
 // MARK: - Strand Typography (§9.2)
 //
+// iOS uses SF Pro to match the VITÆ shell; the other platforms keep SF Rounded.
 // SF Rounded follows the supplied reference's friendly Apple-native geometry. Tabular digits keep live
 // metrics stable, while named text styles retain Dynamic Type scaling. SF Mono remains reserved for logs.
 //
@@ -16,8 +17,14 @@ public enum StrandFont {
 
     // MARK: Family
 
+    #if os(iOS)
+    static let family: Font.Design = .default
+    #else
+    static let family: Font.Design = .rounded
+    #endif
+
     private static func roundedSystem(_ size: CGFloat, weight: Font.Weight) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+        .system(size: size, weight: weight, design: family)
     }
 
     // MARK: Scale (§9.2)
@@ -41,25 +48,25 @@ public enum StrandFont {
     }
 
     /// Title1 28 / Bold. Scales with Dynamic Type.
-    public static let title1 = Font.system(.title, design: .rounded, weight: .bold)
+    public static let title1 = Font.system(.title, design: family, weight: .bold)
 
     /// Title2 22 / Semibold. Scales with Dynamic Type.
-    public static let title2 = Font.system(.title2, design: .rounded, weight: .semibold)
+    public static let title2 = Font.system(.title2, design: family, weight: .semibold)
 
     /// Headline 17 / Semibold. Scales with Dynamic Type.
-    public static let headline = Font.system(.headline, design: .rounded, weight: .semibold)
+    public static let headline = Font.system(.headline, design: family, weight: .semibold)
 
     /// Body 15 / Regular. Scales with Dynamic Type.
-    public static let body = Font.system(.body, design: .rounded, weight: .regular)
+    public static let body = Font.system(.body, design: family, weight: .regular)
 
     /// Subhead 13. Scales with Dynamic Type.
-    public static let subhead = Font.system(.subheadline, design: .rounded, weight: .regular)
+    public static let subhead = Font.system(.subheadline, design: family, weight: .regular)
 
     /// Caption 12. Scales with Dynamic Type.
-    public static let caption = Font.system(.caption, design: .rounded, weight: .regular)
+    public static let caption = Font.system(.caption, design: family, weight: .regular)
 
     /// Footnote 11. Scales with Dynamic Type.
-    public static let footnote = Font.system(.footnote, design: .rounded, weight: .regular)
+    public static let footnote = Font.system(.footnote, design: family, weight: .regular)
 
     /// Overline 11 / Bold, +1.4 tracking (apply `.tracking(1.4)` at use site;
     /// `overlineText(_:)` does it for you). Sparing ALL-CAPS labels. Scales with Dynamic Type.
@@ -67,7 +74,11 @@ public enum StrandFont {
     /// Also the face for compact status copy in constrained chrome (the Today header's sync capsule),
     /// used there WITHOUT the tracking — that is sentence case, not an overline, and the letter-spacing
     /// is what makes an overline read as one.
-    public static let overline = Font.system(.caption2, design: .rounded, weight: .semibold)
+    #if os(iOS)
+    public static let overline = Font.system(.footnote, weight: .medium)
+    #else
+    public static let overline = Font.system(.caption2, design: family, weight: .semibold)
+    #endif
 
     /// `overline` at a custom point size — same Helvetica face, weight and Dynamic-Type scaling
     /// (relativeTo `.caption2`), just smaller. Passing 11 returns exactly `.overline`. Lets a caller
@@ -75,9 +86,12 @@ public enum StrandFont {
     public static func overlineScaled(_ size: CGFloat) -> Font {
         #if canImport(UIKit)
         let base = UIFont.systemFont(ofSize: size, weight: .semibold)
-        let descriptor = base.fontDescriptor.withDesign(.rounded) ?? base.fontDescriptor
-        let rounded = UIFont(descriptor: descriptor, size: size)
-        return Font(UIFontMetrics(forTextStyle: .caption2).scaledFont(for: rounded))
+        #if os(iOS)
+        let face = base
+        #else
+        let face = UIFont(descriptor: base.fontDescriptor.withDesign(.rounded) ?? base.fontDescriptor, size: size)
+        #endif
+        return Font(UIFontMetrics(forTextStyle: .caption2).scaledFont(for: face))
         #elseif canImport(AppKit)
         let base = NSFont.systemFont(ofSize: size, weight: .semibold)
         guard let descriptor = base.fontDescriptor.withDesign(.rounded),
@@ -103,10 +117,10 @@ public enum StrandFont {
 
     /// Helvetica-Neue body number — for inline live values that should align. Scales with Dynamic
     /// Type alongside its sibling `body`/`caption` labels so a value and its label stay matched.
-    public static let bodyNumber = Font.system(.body, design: .rounded, weight: .medium).monospacedDigit()
+    public static let bodyNumber = Font.system(.body, design: family, weight: .medium).monospacedDigit()
 
     /// Helvetica-Neue caption number — for small live values (sparklines, chips). Scales with Dynamic Type.
-    public static let captionNumber = Font.system(.caption, design: .rounded, weight: .medium).monospacedDigit()
+    public static let captionNumber = Font.system(.caption, design: family, weight: .medium).monospacedDigit()
 
     /// Mono at an arbitrary size.
     public static func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
@@ -114,27 +128,72 @@ public enum StrandFont {
     }
 
     /// The recommended tracking for overline text (wide ALL-CAPS labels, ≈ 0.13em).
-    public static let overlineTracking: CGFloat = 0.45
+    public static let overlineTracking: CGFloat = capsTracking(0.45)
+
+    /// Letter-spacing for capitals. iOS sets these labels in sentence case, which needs none.
+    public static func capsTracking(_ value: CGFloat) -> CGFloat {
+        #if os(iOS)
+        0
+        #else
+        value
+        #endif
+    }
 }
 
 // MARK: - Text helpers
+
+public extension String {
+    /// `strandCase()` for composed strings: capitals on macOS, unchanged on iOS.
+    var strandCaps: String {
+        #if os(iOS)
+        self
+        #else
+        uppercased()
+        #endif
+    }
+}
 
 public extension Text {
     /// Style as an overline label: ALL-CAPS, bold, +1.4 tracking, tertiary text.
     func strandOverline() -> some View {
         self.font(StrandFont.overline)
             .tracking(StrandFont.overlineTracking)
-            .textCase(.uppercase)
+            .strandCase()
             .foregroundStyle(StrandPalette.textSecondary)
     }
 }
 
 public extension View {
+    /// Small labels are capitals on macOS and sentence case on iOS.
+    func strandCase() -> some View {
+        #if os(iOS)
+        textCase(nil)
+        #else
+        textCase(.uppercase)
+        #endif
+    }
+
+    #if os(iOS)
+    /// Titles and headline figures: SF Pro on Black, New York on Burgundy.
+    func whoopieDisplay(_ style: Font.TextStyle) -> some View { modifier(WhoopieDisplay(style: style)) }
+    #endif
+
     /// Convenience: an overline-styled label string.
     static func strandOverline(_ string: String) -> some View {
         Text(string).strandOverline()
     }
 }
+
+#if os(iOS)
+private struct WhoopieDisplay: ViewModifier {
+    let style: Font.TextStyle
+    @AppStorage(NoopVisualStyle.burgundyKey) private var burgundy = false
+
+    func body(content: Content) -> some View {
+        content.font(.system(style, design: burgundy ? .serif : .default, weight: .semibold))
+    }
+}
+#endif
 
 #if DEBUG
 #Preview("Typography") {

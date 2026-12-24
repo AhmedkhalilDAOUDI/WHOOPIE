@@ -41,7 +41,7 @@ struct StrandiOSApp: App {
     /// Chart data-colour style (Titanium / Classic throwback). Re-colours gauges + charts.
     @AppStorage(ChartStyle.storageKey) private var chartStyleRaw = ChartStyle.titanium.rawValue
     /// Chrome accent colour (mint / WHOOP blue / custom). Chrome only — never the data colour worlds.
-    @AppStorage(AccentColor.storageKey) private var accentRaw = AccentColor.mint.rawValue
+    @AppStorage(AccentColor.storageKey) private var accentRaw = AccentColor.standard.rawValue
     @AppStorage(AccentColor.customHexKey) private var accentCustomHex = AccentColor.defaultCustomHex
     /// Effort's display scale is also embedded in the shared widget snapshot. Observe it here so a
     /// Settings change gets one accurate full rebuild instead of waiting for an unrelated repo refresh.
@@ -54,6 +54,12 @@ struct StrandiOSApp: App {
         // #1008: pin the pre-change Overnight-only default for existing installs before
         // anything reads it. Idempotent; a no-op on fresh installs and after the first launch.
         PuffinExperiment.migrateContinuousHrvOvernightDefault()
+        // The system segmented pickers left in shared forms, coloured like `SegmentedPillControl`.
+        let segments = UISegmentedControl.appearance()
+        segments.backgroundColor = UIColor(NoopVisualStyle.inset)
+        segments.selectedSegmentTintColor = UIColor(NoopVisualStyle.border)
+        segments.setTitleTextAttributes([.foregroundColor: UIColor(NoopVisualStyle.secondaryText)], for: .normal)
+        segments.setTitleTextAttributes([.foregroundColor: UIColor(NoopVisualStyle.primaryText)], for: .selected)
         #if DEBUG
         // DEBUG-only promo-screenshot harness: when launched with `--demo-hour <Int>`, pin Today to that
         // hour's day-cycle scene + a per-hour stat frame. No-op (active stays nil) when the arg is absent.
@@ -575,6 +581,25 @@ enum DemoScreens {
         case "journal": return AnyView(WhoopieJournal())
         case "training": return AnyView(WhoopieTrain().background { WhoopieBackground() })
         case "healthspan": return AnyView(WhoopieHealth().background { WhoopieBackground() })
+        case "week": return AnyView(WhoopieTrends().background { WhoopieBackground() })
+        case "hub": return AnyView(InsightsHubView())
+        case "intelligence": return AnyView(IntelligenceView())
+        case "coach": return AnyView(CoachView())
+        case "liftlog": return AnyView(LiftLogView())
+        case "labbook": return AnyView(LabBookView())
+        case "breathe": return AnyView(BreathingView())
+        case "intervals": return AnyView(IntervalTimerView())
+        case "applehealth": return AnyView(AppleHealthView())
+        case "miband": return AnyView(XiaomiBandView())
+        case "datasources": return AnyView(DataSourcesView())
+        case "backup": return AnyView(BackupSyncView())
+        case "export": return AnyView(ShortcutExportSettingsView())
+        case "limitations": return AnyView(NoopLimitationsView())
+        case "alarms": return AnyView(SmartAlarmView())
+        case "automations": return AnyView(AutomationsView())
+        case "testcentre": return AnyView(TestCentreView())
+        case "siri": return AnyView(SiriShortcutsSettingsView())
+        case "power": return AnyView(PowerSavingView())
         case "today":    return AnyView(TodayView())
         // The DEFAULT iOS Today (`noop.liquidTodayEnabled` ships true), so it needs its own entry — plain
         // "today" renders the CLASSIC screen, which is exactly the screen whose behaviour Liquid was found
