@@ -129,7 +129,7 @@ struct LiquidTodayView: View {
     // day navigation (0 = today, 1 = yesterday, …)
     @State private var selectedDayOffset = 0
     @State private var showDayPicker = false
-    @State private var heartRateCardFrame: CGRect = .null
+    @State private var heartRateCardFrame = HRChartFrameBox()
     private static let daySwipeSpace = "liquidTodayDaySwipeSpace"
 
     // PERF: the body was rescanning repo.days (599 days) ~23× per pass for displayDay and ~3× for
@@ -284,18 +284,11 @@ struct LiquidTodayView: View {
     }
     /// Horizontal swipe between days (right = older, left = newer — `TodayView.daySwipeDelta`, #2378),
     /// clamped to [today, earliest].
-    private var daySwipeGesture: some Gesture {
-        DragGesture(minimumDistance: 24, coordinateSpace: .named(Self.daySwipeSpace))
-            .onEnded { value in
-                guard !heartRateCardFrame.contains(value.startLocation) else { return }
-                let dx = value.translation.width, dy = value.translation.height
-                guard abs(dx) > abs(dy) * 1.5, abs(dx) > 50 else { return }
-                let delta = TodayView.daySwipeDelta(dx: dx)
-                let next = Self.clampedDayOffset(current: selectedDayOffset, delta: delta,
-                                                 maxOffset: earliestDayOffset)
-                guard next != selectedDayOffset else { return }
-                withAnimation(StrandMotion.interactive) { selectedDayOffset = next }
-            }
+    private func changeDay(dx: CGFloat) {
+        let next = Self.clampedDayOffset(current: selectedDayOffset, delta: TodayView.daySwipeDelta(dx: dx),
+                                         maxOffset: earliestDayOffset)
+        guard next != selectedDayOffset else { return }
+        withAnimation(StrandMotion.interactive) { selectedDayOffset = next }
     }
 
     static func clampedDayOffset(current: Int, delta: Int, maxOffset: Int) -> Int {
@@ -453,10 +446,11 @@ struct LiquidTodayView: View {
             .ignoresSafeArea()
         }
         .coordinateSpace(name: Self.daySwipeSpace)
-        .onPreferenceChange(LiquidHeartRateCardFrameKey.self) { heartRateCardFrame = $0 }
+        .onPreferenceChange(LiquidHeartRateCardFrameKey.self) { heartRateCardFrame.rect = $0 }
         // Swipe left/right to change DAYS (WHOOP-style). Tab-swipe is disabled on Today in RootTabView so
         // this owns the horizontal gesture here.
-        .simultaneousGesture(daySwipeGesture)
+        // Hold-then-drag on the heart rate card scrubs its chart (`touchScrubGesture`), so that one is not ours.
+        .daySwipe(unless: { start, held in held >= 0.25 && heartRateCardFrame.rect.contains(start) }, onSwipe: changeDay)
         // A light tick when the day changes (swipe or calendar pick) — the WHOOP-style day nav should
         // feel physical ("every tiny little thing").
         .liquidSelectionHaptic(trigger: selectedDayOffset)
@@ -2155,7 +2149,11 @@ struct LiquidTodayView: View {
 /// Measures the heart-rate card in the same coordinate space as the day-swipe gesture.
 private struct LiquidHeartRateCardFrameKey: PreferenceKey {
     static var defaultValue: CGRect = .null
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = nextValue() }
+    /// Views without the card report `.null`; taking those would erase the real frame.
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if !next.isNull { value = next }
+    }
 }
 
 /// Carries the Today scroll's top overscroll offset up to the view for the custom liquid pull-to-refresh.
