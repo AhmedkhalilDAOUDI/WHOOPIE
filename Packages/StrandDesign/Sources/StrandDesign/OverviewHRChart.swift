@@ -285,7 +285,8 @@ public struct OverviewHRChart: View {
         }
 
         ForEach(displayPoints) { p in
-            AreaMark(x: .value("Time", p.date), y: .value("BPM", p.value))
+            AreaMark(x: .value("Time", p.date), yStart: .value("Floor", ChartGrid.areaFloor(valueRange)),
+                     yEnd: .value("BPM", p.value))
                 .interpolationMethod(.catmullRom)
                 .foregroundStyle(areaFill)
         }
@@ -430,19 +431,19 @@ public struct OverviewHRChart: View {
         .chartYScale(domain: valueRange)
         // catmullRom overshoots past the data on sharp turns and the area gradient draws
         // unclipped — clip the plot so a spiky HR curve doesn't bleed past the chart (see TrendChart).
-        .chartPlotStyle { plotArea in plotArea.clipped() }
+        .chartPlotStyle { plotArea in plotArea.clipped().chartReveal() }
         .chartXAxis {
             // Manual ticks chosen by visible span (6h down to 1min), matching Android chartTimeTicks.
             // Swift Charts' .automatic(desiredCount:) doesn't guarantee per-minute ticks at deep zoom.
             AxisMarks(values: xTicks) { _ in
-                AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
+                AxisGridLine(stroke: ChartGrid.time).foregroundStyle(StrandPalette.hairline.opacity(0.4))
                 AxisValueLabel().foregroundStyle(StrandPalette.textTertiary)
                     .font(StrandFont.footnote)
             }
         }
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
-                AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
+                AxisGridLine(stroke: ChartGrid.value).foregroundStyle(ChartGrid.valueColor)
                 AxisValueLabel().foregroundStyle(StrandPalette.textTertiary)
                     .font(StrandFont.footnote)
             }

@@ -246,22 +246,23 @@ struct LiveView: View {
                 }
             }
         }
+        .borderBeam(active: live.backfilling, cornerRadius: 22, tint: StrandPalette.metricCyan)
     }
 
     private var connectionModeBadge: LocalizedStringKey {
-        if activeConnection && live.encryptedBond { return "FULL BOND" }
-        if activeConnection { return "LIVE HR ONLY" }
-        if ringStreaming { return "STREAMING" }
-        if live.connected { return "CONNECTING" }
-        if live.encryptedBond { return "PAIRED" }
-        return "OFFLINE"
+        if activeConnection && live.encryptedBond { return "Full bond" }
+        if activeConnection { return "Live HR only" }
+        if ringStreaming { return "Streaming" }
+        if live.connected { return "Connecting" }
+        if live.encryptedBond { return "Paired" }
+        return "Offline"
     }
 
     /// Whether to render the connection-mode SourceBadge. When fully offline the `connectionPill`
     /// already reads "● Disconnected" in metricRose, so the duplicate rose "OFFLINE" badge is pure
     /// redundancy — suppress it. We keep the badge for every informative state (FULL BOND / LIVE HR
     /// ONLY / CONNECTING / PAIRED), where it adds signal beyond the pill. The gate matches exactly the
-    /// branch where `connectionModeBadge` would return "OFFLINE".
+    /// branch where `connectionModeBadge` would return "Offline".
     private var showsModeBadge: Bool {
         !(!activeConnection && !live.connected && !live.encryptedBond)
     }
@@ -363,7 +364,7 @@ struct LiveView: View {
                 .font(StrandFont.headline)
                 .foregroundStyle(StrandPalette.textPrimary)
             Text(activeConnection
-                 ? "Start a workout when the stream matters. NOOP records the interval, HR, peak, average and effort from the same live feed."
+                 ? "Start a workout when the stream matters. VITÆ records the interval, HR, peak, average and strain from the same live feed."
                  : "Connect the strap first, then mark a workout from the live stream.")
                 .font(StrandFont.subhead)
                 .foregroundStyle(StrandPalette.textSecondary)
@@ -379,7 +380,7 @@ struct LiveView: View {
                 showStartSport = true
             }
             .disabled(!activeConnection)
-            .help("Track a workout manually. Records heart rate and effort until you end it.")
+            .help("Track a workout manually. Records heart rate and strain until you end it.")
 
             NoopButton("Refresh", systemImage: "arrow.clockwise", kind: .secondary) {
                 model.getBattery()
@@ -450,7 +451,7 @@ struct LiveView: View {
     private func workoutSavedRow(_ row: WorkoutRow) -> some View {
         let mins = Int((row.durationS ?? 0) / 60)
         let parts = [String(localized: "\(mins) min"), row.avgHr.map { String(localized: "\($0) avg bpm") },
-                     row.strain.map { String(localized: "effort \(UnitFormatter.effortDisplay($0, scale: effortScale))") }].compactMap { $0 }
+                     row.strain.map { String(localized: "strain \(UnitFormatter.effortDisplay($0, scale: effortScale))") }].compactMap { $0 }
         return HStack(spacing: 8) {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(StrandPalette.accent)
             Text("Workout saved · \(parts.joined(separator: " · "))")
@@ -845,7 +846,7 @@ private struct LiveHeaderStats: View {
 
     private func stat(_ title: String, _ value: String) -> some View {
         VStack(alignment: .trailing, spacing: 1) {
-            Text(title.uppercased())
+            Text(title.strandCaps)
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textTertiary)
             Text(value)
@@ -899,7 +900,7 @@ private struct LiveHeartReadout: View {
     var body: some View {
         let tint = hrTint
         return VStack(alignment: .center, spacing: NoopMetrics.space2) {
-            Text("HEART RATE")
+            Text("Heart rate").strandCase()
                 .font(StrandFont.overline)
                 .tracking(StrandFont.overlineTracking)
                 .foregroundStyle(StrandPalette.textSecondary)
@@ -983,7 +984,7 @@ private struct LivePhysiology: View {
         VStack(alignment: .leading, spacing: NoopMetrics.space4) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("LIVE PHYSIOLOGY")
+                    Text("Live physiology").strandCase()
                         .font(StrandFont.overline)
                         .tracking(StrandFont.overlineTracking)
                         .foregroundStyle(StrandPalette.textSecondary)
@@ -1049,7 +1050,7 @@ private struct LivePhysiology: View {
     /// broken live readout. The callers pass a word ("Offline") instead of a bare em-dash in that case.
     private func proofMetric(_ label: String, _ value: String, _ tint: Color, offline: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label.uppercased())
+            Text(label.strandCaps)
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textTertiary)
             Text(value)
@@ -1224,7 +1225,7 @@ private struct ActiveWorkoutLive: View {
                      tint: model.bpm == nil ? StrandPalette.textPrimary : StrandPalette.metricRose)
                 stat(String(localized: "Avg"), workout.avgHr > 0 ? "\(workout.avgHr)" : "—")
                 stat(String(localized: "Peak"), workout.peakHr > 0 ? "\(workout.peakHr)" : "—")
-                stat(String(localized: "Effort"), UnitFormatter.effortDisplay(workout.liveStrain, scale: effortScale),
+                stat(String(localized: "Strain"), UnitFormatter.effortDisplay(workout.liveStrain, scale: effortScale),
                      tint: StrandPalette.strainColor(workout.liveStrain))
             }
             // A liquid effort tube — the live effort as a fraction of the 0–100 strain axis.
@@ -1236,7 +1237,7 @@ private struct ActiveWorkoutLive: View {
 
     private func stat(_ title: String, _ value: String, tint: Color = StrandPalette.textPrimary) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title.uppercased()).font(StrandFont.overline).tracking(StrandFont.overlineTracking)
+            Text(title.strandCaps).font(StrandFont.overline).tracking(StrandFont.overlineTracking)
                 .foregroundStyle(StrandPalette.textSecondary)
             Text(value).font(StrandFont.number(17))
                 .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.6)
@@ -1282,7 +1283,7 @@ private struct LiveLogCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                Text("STRAP LOG").font(StrandFont.overline).tracking(StrandFont.overlineTracking)
+                Text("Strap log").strandCase().font(StrandFont.overline).tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.textSecondary)
                 Spacer()
                 // Export the log so people can attach it to a bug report (issue #17 — macOS users
@@ -1423,7 +1424,7 @@ private struct SignalTrustTile: View {
                 LiquidVessel(value: tile.frac, tint: tile.tint, animated: false)
                     .frame(width: 22, height: 22)
                     .accessibilityHidden(true)
-                Text(tile.title.uppercased())
+                Text(tile.title.strandCaps)
                     .font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.textSecondary)

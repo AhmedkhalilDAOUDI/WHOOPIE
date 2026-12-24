@@ -45,7 +45,7 @@ struct UpdatesInboxView: View {
     private var header: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("INBOX").font(StrandFont.overline)
+                Text("Inbox").strandCase().font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.textTertiary)
                 Text("Updates")
@@ -84,7 +84,7 @@ struct UpdatesInboxView: View {
                         section("NEW", items: unread)
                     }
                     if !read.isEmpty {
-                        section("EARLIER", items: read)
+                        section("Earlier", items: read)
                     }
                 }
                 .padding(20)
@@ -98,7 +98,7 @@ struct UpdatesInboxView: View {
 
     private func section(_ label: LocalizedStringKey, items: [UpdateItem]) -> some View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
-            Text(label).font(StrandFont.overline)
+            Text(label).strandCase().font(StrandFont.overline)
                 .tracking(StrandFont.overlineTracking)
                 .foregroundStyle(StrandPalette.textTertiary)
             ForEach(items) { item in
@@ -151,8 +151,8 @@ struct UpdatesInboxView: View {
             } label: {
                 Text("Mark all read").frame(minWidth: 120).padding(.vertical, 4)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(StrandPalette.accent)
+            .noopBordered(prominent: true)
+            .tint(StrandPalette.accentFill)
             .disabled(updateStore.unreadCount == 0)
         }
         .padding(16)

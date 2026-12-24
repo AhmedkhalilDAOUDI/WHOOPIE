@@ -143,7 +143,7 @@ struct JournalLogCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 Button { toggleCollapsed(group) } label: {
                     HStack(spacing: 6) {
-                        Text(group.title.uppercased())
+                        Text(group.title.strandCaps)
                             .font(StrandFont.overline)
                             .tracking(StrandFont.overlineTracking)
                             .foregroundStyle(StrandPalette.textTertiary)
@@ -300,13 +300,13 @@ struct JournalLogCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Cancel") { renaming = nil }
-                    .buttonStyle(.bordered)
+                    .noopBordered()
                 Spacer()
                 Button("Save") {
                     catalog.rename(item.canonical, to: renameDraft)
                     renaming = nil
                 }
-                .buttonStyle(.borderedProminent)
+                .noopBordered(prominent: true)
             }
         }
         .padding(NoopMetrics.space4)
@@ -331,7 +331,7 @@ struct JournalLogCard: View {
                                       group: customGroup)
                     customDraft = ""
                 }
-                .buttonStyle(.bordered)
+                .noopBordered()
                 .disabled(customDraft.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             Picker("Group", selection: $customGroup) {

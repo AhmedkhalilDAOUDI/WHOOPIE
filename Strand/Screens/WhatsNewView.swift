@@ -59,7 +59,7 @@ struct WhatsNewView: View {
                 Text("WHAT'S NEW").font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.textTertiary)
-                Text("WHOOPIE \(AppChangelog.currentVersion)")
+                Text("VITÆ \(AppChangelog.currentVersion)")
                     .font(StrandFont.rounded(26, weight: .bold))
                     .foregroundStyle(StrandPalette.textPrimary)
                 Text("Release notes").font(StrandFont.caption)
@@ -80,7 +80,7 @@ struct WhatsNewView: View {
     private var expectationsCard: some View {
         NoopCard(tint: StrandPalette.accent) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("WHAT TO EXPECT").font(StrandFont.overline)
+                Text("What to expect").strandCase().font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.textSecondary)
                 ForEach(AppChangelog.expectations) { e in
@@ -134,8 +134,8 @@ struct WhatsNewView: View {
             Button(action: onClose) {
                 Text("Got it").frame(minWidth: 120).padding(.vertical, 4)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(StrandPalette.accent)
+            .noopBordered(prominent: true)
+            .tint(StrandPalette.accentFill)
             .keyboardShortcut(.defaultAction)
         }
         .padding(16)

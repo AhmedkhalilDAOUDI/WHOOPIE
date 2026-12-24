@@ -98,6 +98,27 @@ final class UpdateAvailabilityTests: XCTestCase {
         XCTAssertFalse(UpdateAvailability.shouldPruneAnnouncement(lastPostedVersion: "", current: "10.6.0"))
     }
 
+    // MARK: - where it looks and what the answer means
+
+    /// Upstream NOOP shares the default bundle id, so offering its builds would replace this app.
+    @MainActor
+    func testChecksWhoopieReleasesNotUpstream() {
+        XCTAssertEqual(UpdateChecker.endpoint.absoluteString,
+                       "https://api.github.com/repos/AhmedkhalilDAOUDI/WHOOPIE/releases/latest")
+    }
+
+    @MainActor
+    func testNoPublishedReleaseIsNotAFailure() throws {
+        XCTAssertNil(try UpdateChecker.parse(status: 404, data: Data()))
+        XCTAssertThrowsError(try UpdateChecker.parse(status: 403, data: Data()))
+        XCTAssertThrowsError(try UpdateChecker.parse(status: nil, data: Data()))
+        XCTAssertThrowsError(try UpdateChecker.parse(status: 200, data: Data("{}".utf8)))
+        let json = #"{"tag_name":"v12.2.0","html_url":"https://github.com/AhmedkhalilDAOUDI/WHOOPIE/releases/tag/v12.2.0","body":"New."}"#
+        let release = try XCTUnwrap(UpdateChecker.parse(status: 200, data: Data(json.utf8)))
+        XCTAssertEqual(release.version, "12.2.0")
+        XCTAssertEqual(release.notes, "New.")
+    }
+
     // MARK: - assembling the row body
 
     /// The COPY is localized at the platform edge now, so what is pinned here is the ASSEMBLY: order, the

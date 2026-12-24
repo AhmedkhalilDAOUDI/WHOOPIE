@@ -95,10 +95,11 @@ struct HostedTrendCard: View {
                   fmt: { "\(Int($0.rounded()))" })
         case .trendEffort:
             // Plotted on the stored 0-100 axis so the line's shape is scale-independent; only the
-            // printed numbers follow the Effort-scale toggle, converted inside `fmt`, exactly as the
+            // printed numbers and axis labels follow the Effort-scale toggle, exactly as the
             // Trends tab does it (#268).
-            chart(title: "Effort", unit: "/ \(UnitFormatter.effortScaleMax(effortScale))",
+            chart(title: "Strain", unit: "/ \(UnitFormatter.effortScaleMax(effortScale))",
                   colour: StrandPalette.effortColor, fallback: 0...100, value: { $0.strain },
+                  axisFactor: UnitFormatter.effortValue(1, scale: effortScale),
                   fmt: { UnitFormatter.effortDisplay($0, scale: effortScale) })
         default:
             EmptyView()
@@ -109,6 +110,7 @@ struct HostedTrendCard: View {
     private func chart(title: LocalizedStringKey, unit: String, colour: Color,
                        fallback: ClosedRange<Double>,
                        value: @escaping (DailyMetric) -> Double?,
+                       axisFactor: Double = 1,
                        fmt: @escaping (Double) -> String) -> some View {
         let resolved = HostedTrendData.resolve(days: days, selected: .month, value: value)
         let pts = resolved.points
@@ -126,7 +128,8 @@ struct HostedTrendCard: View {
                        // would compete with the tap that opens the metric — the same conflict that
                        // keeps the tap-to-log card out of the navigation map. The Trends tab keeps the
                        // scrub; the Today host mirrors only the display, as the hosted Stages card does.
-                       showsHover: false)
+                       showsHover: false,
+                       axisFactor: axisFactor)
         }
         .accessibilityElement(children: .combine)
         // The average goes into the spoken label, not just the visible corner. `children: .combine`

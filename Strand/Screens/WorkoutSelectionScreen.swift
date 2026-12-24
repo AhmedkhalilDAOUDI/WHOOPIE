@@ -20,7 +20,7 @@ struct StartWorkoutSheet: View {
         self.onStart = onStart
         self.heading = title ?? String(localized: "Choose a workout")
         self.explainer = subtitle
-            ?? String(localized: "Pick an activity to begin recording heart rate, effort, peak, and average.")
+            ?? String(localized: "Pick an activity to begin recording heart rate, strain, peak, and average.")
         self.actionVerb = actionVerb ?? String(localized: "Start")
     }
 
@@ -237,7 +237,7 @@ struct WorkoutSelectionCard: View {
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(StrandPalette.goldDeepText)
                     .frame(width: 52, height: 52)
-                    .background(Circle().fill(StrandPalette.accent))
+                    .background(Circle().fill(StrandPalette.accentFill))
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, NoopMetrics.space5)

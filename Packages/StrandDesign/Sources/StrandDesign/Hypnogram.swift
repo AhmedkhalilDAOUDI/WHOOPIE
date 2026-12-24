@@ -295,6 +295,7 @@ public struct Hypnogram: View {
                         // NO .drawingGroup() — flat solid pills are cheap to draw inline; the per-instance
                         // offscreen flatten was part of the v7.0.2 lag regression. The #707 accessibility
                         // collapse is served by `.accessibilityHidden(true)` below + the single plot summary.
+                        .chartReveal()
                         .accessibilityHidden(true)
 
                         // Hover affordance: crosshair, band highlight ring, tooltip.
@@ -331,6 +332,9 @@ public struct Hypnogram: View {
                         case .ended:
                             hoverIndex = nil
                         }
+                    }
+                    .chartTouchScrub(enabled: showsHover) { x in
+                        hoverIndex = x.flatMap { intervalIndex(atX: $0, in: geo.size) }
                     }
                     // ONE collapsed VoiceOver element for the whole hypnogram (per-stage totals), instead
                     // of the old O(intervals) per-band layer the accessibility walk re-copied each scroll

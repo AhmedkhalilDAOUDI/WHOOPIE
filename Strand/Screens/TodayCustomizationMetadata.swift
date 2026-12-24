@@ -36,6 +36,16 @@ extension TodaySection {
 }
 
 extension KeyMetric {
+    /// Stored metric key when this is one of the three daily scores.
+    var scoreKey: String? {
+        switch self {
+        case .charge: return HeroRingMetric.charge
+        case .effort: return HeroRingMetric.effort
+        case .rest: return HeroRingMetric.rest
+        default: return nil
+        }
+    }
+
     var customizationIcon: String {
         switch self {
         case .charge: return "bolt.heart"

@@ -2,6 +2,9 @@
 
 **Version 1.1**
 
+The Apple apps in this repository are named **VITÆ** and are based on NOOP. For them, "NOOP" in these terms
+also means VITÆ.
+
 > **This is not legal advice.** This document was drafted with the help of an AI tool, not a lawyer.
 > It is offered honestly and in good faith, but the NOOP maintainers are not lawyers and nothing here
 > is a legal opinion. Before relying on these terms as *binding*, have them reviewed by a qualified

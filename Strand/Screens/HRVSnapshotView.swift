@@ -256,7 +256,7 @@ struct HRVSnapshotView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
             }
-            .buttonStyle(.borderedProminent)
+            .noopBordered(prominent: true)
             .tint(phase == .capturing ? StrandPalette.statusCritical : StrandPalette.accent)
             .disabled(!bonded && phase != .capturing)
             .help(bonded
@@ -272,7 +272,7 @@ struct HRVSnapshotView: View {
                         .padding(.vertical, 12)
                         .padding(.horizontal, 8)
                 }
-                .buttonStyle(.bordered)
+                .noopBordered()
                 .tint(StrandPalette.accent)
                 .disabled(saved)
             }
@@ -296,7 +296,7 @@ struct HRVSnapshotView: View {
     private func resultCard(_ result: HRVAnalyzer.HRVResult) -> some View {
         StrandCard(padding: 18, tint: StrandPalette.restColor) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("YOUR READING").strandOverline()
+                Text("Your reading").strandOverline()
 
                 if result.rmssd == nil {
                     HStack(spacing: 10) {
@@ -322,7 +322,7 @@ struct HRVSnapshotView: View {
 
     private func metricTile(_ label: String, _ value: String, _ unit: String, _ accent: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(label.uppercased()).strandOverline()
+            Text(label.strandCaps).strandOverline()
             Spacer(minLength: 6)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value)

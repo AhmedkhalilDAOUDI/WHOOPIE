@@ -308,7 +308,7 @@ private struct BreathingContent: View {
         StrandCard(padding: 24, tint: StrandPalette.restColor) {
             VStack(spacing: 18) {
                 HStack {
-                    Text(pace.label.uppercased()).strandOverline()
+                    Text(pace.label.strandCaps).strandOverline()
                     Spacer()
                     Button {
                         showEdu = true
@@ -477,6 +477,11 @@ private struct BreathingContent: View {
             let maxDiameter = min(geo.size.width, geo.size.height)
             // The breath ring — the resting track the vessel breathes within. Crisp 1px stroke, no glow.
             ZStack {
+                #if os(iOS)
+                WhoopieParticleView(metric: .sleep)
+                    .frame(width: maxDiameter, height: maxDiameter)
+                    .scaleEffect(reduceMotion ? 1 : 0.73 + 0.27 * orbProgress)
+                #else
                 Circle()
                     .strokeBorder(StrandPalette.restColor.opacity(0.28), lineWidth: 1)
                     .frame(width: maxDiameter, height: maxDiameter)
@@ -489,6 +494,7 @@ private struct BreathingContent: View {
                 LiquidVessel(value: orbProgress, tint: StrandPalette.restColor, animated: running)
                     .frame(width: maxDiameter, height: maxDiameter)
 
+                #endif
                 VStack(spacing: 2) {
                     if let bpm = model.bpm {
                         CountUpText(value: Double(bpm),
@@ -621,7 +627,7 @@ private struct BreathingContent: View {
                              accent: Color, caption: String) -> some View {
         StrandCard(padding: 14, tint: StrandPalette.restColor) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(label.uppercased()).strandOverline()
+                Text(label.strandCaps).strandOverline()
                 Spacer(minLength: 6)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(value)
@@ -1185,7 +1191,7 @@ private struct ResonanceModeView: View {
     private func rsaCurve(_ scores: [ResonanceEngine.PaceScore]) -> some View {
         let maxRsa = scores.compactMap(\.rsaAmplitude).max() ?? 1
         return VStack(alignment: .leading, spacing: 6) {
-            Text("RSA RESPONSE BY PACE").strandOverline()
+            Text("RSA response by pace").strandOverline()
             ForEach(scores, id: \.bpm) { s in
                 HStack(spacing: 8) {
                     Text(String(format: "%.1f", s.bpm))

@@ -180,8 +180,14 @@ public struct SectionHeader: View {
     public var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
+                #if os(iOS)
+                Text(title).whoopieDisplay(.title2).foregroundStyle(StrandPalette.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                if let overline { Text(overline).strandOverline() }
+                #else
                 if let overline { Text(overline).strandOverline() }
                 Text(title).font(StrandFont.title2).foregroundStyle(StrandPalette.textPrimary)
+                #endif
             }
             Spacer()
             if let trailing {
@@ -205,6 +211,14 @@ public struct StatTile<Accessory: View>: View {
     /// ⓘ that opens a scoring guide). Inline placement — not a corner overlay — so it can never sit on
     /// top of the value, sparkline or trend chip on a narrow tile (#495). Defaults to nothing.
     @ViewBuilder var accessory: () -> Accessory
+    private var orb: ScoreOrbKind?
+
+    /// Marks the tile as a daily score: iPhone shows that score's orb beside the label.
+    public func scoreOrb(_ kind: ScoreOrbKind) -> Self {
+        var tile = self
+        tile.orb = kind
+        return tile
+    }
 
     public init(label: LocalizedStringKey, value: String, caption: String? = nil,
                 accent: Color = StrandPalette.textPrimary, delta: String? = nil,
@@ -223,7 +237,10 @@ public struct StatTile<Accessory: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 // Header row: the metric label, and (right-aligned) the optional accessory laid out in
                 // flow so it reserves its own space rather than floating over the value below (#495).
-                HStack(alignment: .top, spacing: 4) {
+                HStack(alignment: orb == nil ? .top : .center, spacing: 4) {
+                    #if os(iOS)
+                    if let orb { ScoreOrbImage(orb).frame(width: 24, height: 24) }
+                    #endif
                     Text(label).strandOverline()
                     Spacer(minLength: 0)
                     accessory()
@@ -358,7 +375,7 @@ public struct ChartFooter: View {
         HStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, it in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(it.0).textCase(.uppercase).font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                    Text(it.0).strandCase().font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
                     Text(it.1).font(StrandFont.captionNumber).foregroundStyle(StrandPalette.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -459,6 +476,34 @@ public struct SegmentedPillControl<T: Hashable>: View {
     }
 
     private func track(equalWidth: Bool) -> some View {
+        SegmentedPillTrack(items: items, label: label, isEnabled: isEnabled, equalWidth: equalWidth, selection: $selection)
+    }
+}
+
+/// Translucent on iPhone, so the control sits on the burgundy cards as well as on black.
+private enum SegmentedPillColors {
+    #if os(iOS)
+    static let track = [NoopVisualStyle.inset, NoopVisualStyle.inset]
+    static let thumb = [NoopVisualStyle.borderHighlight, NoopVisualStyle.border]
+    #else
+    static let track = [NoopVisualStyle.inset, NoopVisualStyle.canvas.opacity(0.78)]
+    static let thumb = [NoopVisualStyle.surfaceTop, NoopVisualStyle.surface]
+    #endif
+}
+
+/// One laid-out track. A view of its own because `ViewThatFits` builds two of them, and a thumb shared
+/// between both would have two positions at once.
+private struct SegmentedPillTrack<T: Hashable>: View {
+    let items: [T]
+    let label: (T) -> String
+    let isEnabled: (T) -> Bool
+    let equalWidth: Bool
+    @Binding var selection: T
+    @Namespace private var thumb
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = NoopMotionState.shared
+
+    var body: some View {
         HStack(spacing: 4) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 let sel = item == selection
@@ -466,7 +511,7 @@ public struct SegmentedPillControl<T: Hashable>: View {
                 Button {
                     guard selection != item else { return }   // re-tapping the active segment stays silent
                     StrandHaptic.selection.play()
-                    withAnimation(StrandMotion.interactive) { selection = item }
+                    withAnimation(motion.poseStill(reduceMotion) ? nil : StrandMotion.slide) { selection = item }
                 } label: {
                     Text(label(item))
                         .font(StrandFont.captionNumber)
@@ -489,7 +534,7 @@ public struct SegmentedPillControl<T: Hashable>: View {
                                 selectedShape
                                     .fill(
                                         LinearGradient(
-                                            colors: [NoopVisualStyle.surfaceTop, NoopVisualStyle.surface],
+                                            colors: SegmentedPillColors.thumb,
                                             startPoint: .top,
                                             endPoint: .bottom
                                         )
@@ -501,6 +546,7 @@ public struct SegmentedPillControl<T: Hashable>: View {
                                         )
                                     )
                                     .shadow(color: .black.opacity(0.20), radius: 4, x: 0, y: 2)
+                                    .matchedGeometryEffect(id: "thumb", in: thumb)
                             }
                         }
                         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -520,7 +566,7 @@ public struct SegmentedPillControl<T: Hashable>: View {
             trackShape
                 .fill(
                     LinearGradient(
-                        colors: [NoopVisualStyle.inset, NoopVisualStyle.canvas.opacity(0.78)],
+                        colors: SegmentedPillColors.track,
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -548,7 +594,7 @@ public struct SourceBadge: View {
         // `.frame(height:)` centres its content by default, so the label sits mid-capsule for free. Noted
         // because the Android twin pinned the same 18 with `heightIn` applied to the label itself, which
         // top-aligns — same number, different render. That one is matched to this, not the reverse.
-        Text(text).textCase(.uppercase).font(.system(size: 10, weight: .semibold, design: .rounded)).tracking(0.5)
+        Text(text).strandCase().font(.system(size: 10, weight: .semibold, design: StrandFont.family)).tracking(StrandFont.capsTracking(0.5))
             .padding(.horizontal, 9).frame(height: NoopMetrics.sourceBadgeHeight)
             .background(tint.opacity(0.16), in: Capsule(style: .continuous))
             .foregroundStyle(tint)
@@ -607,16 +653,12 @@ public struct NoopPrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(StrandPalette.goldDeepText)
             .padding(.vertical, 11).padding(.horizontal, 18)
             .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(LinearGradient(gradient: StrandPalette.goldGradient, startPoint: .topLeading, endPoint: .bottomTrailing))
-            )
+            .background(NoopActionFill(RoundedRectangle(cornerRadius: 13, style: .continuous),
+                                       fill: LinearGradient(gradient: StrandPalette.goldGradient, startPoint: .topLeading, endPoint: .bottomTrailing)))
             // A crisp, subtle NEUTRAL elevation — the gold cast-glow read as too much against the
             // clean design, so it's a soft dark lift now, no bloom.
             .shadow(color: .black.opacity(pressed ? 0.08 : 0.16), radius: 6, x: 0, y: 3)
-            .opacity(pressed ? 0.9 : 1)
-            .scaleEffect(pressed ? 0.98 : 1)
-            .animation(StrandMotion.interactive, value: pressed)
+            .pressFeedback(pressed, dim: 0.9)
             .contentShape(Rectangle())
     }
 }
@@ -634,9 +676,7 @@ public struct NoopSecondaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity)
             .background(shape.fill(StrandPalette.surfaceInset))
             .overlay(shape.strokeBorder(StrandPalette.hairline, lineWidth: 1))
-            .opacity(pressed ? 0.82 : 1)
-            .scaleEffect(pressed ? 0.98 : 1)
-            .animation(StrandMotion.interactive, value: pressed)
+            .pressFeedback(pressed)
             .contentShape(Rectangle())
     }
 }
@@ -654,8 +694,7 @@ public struct NoopGhostButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity)
             .background(shape.fill(StrandPalette.gold.opacity(pressed ? 0.10 : 0)))
             .overlay(shape.strokeBorder(StrandPalette.gold.opacity(0.3), lineWidth: 1))
-            .scaleEffect(pressed ? 0.98 : 1)
-            .animation(StrandMotion.interactive, value: pressed)
+            .pressFeedback(pressed, dim: 1)
             .contentShape(Rectangle())
     }
 }

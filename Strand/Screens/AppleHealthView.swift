@@ -165,12 +165,12 @@ struct AppleHealthView: View {
         }
         var caption: String {
             switch self {
-            case .week:    return String(localized: "7 DAYS")
-            case .month:   return String(localized: "30 DAYS")
-            case .quarter: return String(localized: "90 DAYS")
-            case .half:    return String(localized: "180 DAYS")
-            case .year:    return String(localized: "365 DAYS")
-            case .all:     return String(localized: "ALL TIME")
+            case .week:    return String(localized: "7 days").strandCaps
+            case .month:   return String(localized: "30 days").strandCaps
+            case .quarter: return String(localized: "90 days").strandCaps
+            case .half:    return String(localized: "180 days").strandCaps
+            case .year:    return String(localized: "365 days").strandCaps
+            case .all:     return String(localized: "All time").strandCaps
             }
         }
         var name: String {
@@ -402,7 +402,7 @@ struct AppleHealthView: View {
                     // can never work and the app can never appear under Settings › Health › Data Access
                     // & Devices. Give the honest path instead of impossible Settings instructions: bring
                     // data in via a file import or the HealthKit-free Shortcuts export.
-                    Text("This install can't connect to Apple Health directly. It was signed with a profile that doesn't include Apple's Health permission, so there's nothing to enable, and WHOOPIE won't appear under Settings › Health.")
+                    Text("This install can't connect to Apple Health directly. It was signed with a profile that doesn't include Apple's Health permission, so there's nothing to enable, and VITÆ won't appear under Settings › Health.")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -412,7 +412,7 @@ struct AppleHealthView: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                 case .unknown, .denied:
-                    Text("Read your heart rate, HRV, blood oxygen, respiratory rate, sleep, steps and energy straight from Apple Health, and write WHOOPIE's strap data back: sleep with full stages, continuous heart rate, workouts, and nightly vitals. Everything stays on \(Platform.deviceNounPhrase).")
+                    Text("Read your heart rate, HRV, blood oxygen, respiratory rate, sleep, steps and energy straight from Apple Health, and write VITÆ's strap data back: sleep with full stages, continuous heart rate, workouts, and nightly vitals. Everything stays on \(Platform.deviceNounPhrase).")
                         .font(StrandFont.caption)
                         .foregroundStyle(StrandPalette.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -431,10 +431,10 @@ struct AppleHealthView: View {
                     } label: {
                         Label("Enable Apple Health", systemImage: "heart.fill")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(StrandPalette.metricCyan)
+                    .noopBordered(prominent: true)
+                    .tint(StrandPalette.accentFill)
                     if health.auth == .denied {
-                        Text("If you don't see the prompt, enable WHOOPIE under Settings › Health › Data Access & Devices.")
+                        Text("If you don't see the prompt, enable VITÆ under Settings › Health › Data Access & Devices.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -464,7 +464,7 @@ struct AppleHealthView: View {
                     } label: {
                         Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
                     }
-                    .buttonStyle(.bordered)
+                    .noopBordered()
                     .tint(StrandPalette.metricCyan)
                     .disabled(health.syncing)
                 }
@@ -619,7 +619,7 @@ struct AppleHealthView: View {
 
     private var sleepSection: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
-            SectionHeader("Sleep", overline: "Rest",
+            SectionHeader("Sleep",
                           trailing: range.caption)
             chartCard(title: "Asleep", key: "asleep_min",
                       gradient: purpleGradient, fallback: 240...600,

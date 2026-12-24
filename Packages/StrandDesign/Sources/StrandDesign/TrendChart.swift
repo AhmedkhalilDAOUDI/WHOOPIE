@@ -83,7 +83,7 @@ private struct WorkoutTimeAxisModifier: ViewModifier {
                 .chartXScale(domain: range)
                 .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 5)) { value in
-                    AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
+                    AxisGridLine(stroke: ChartGrid.time).foregroundStyle(StrandPalette.hairline.opacity(0.4))
                     AxisValueLabel {
                         if let date = value.as(Date.self) {
                             Text(elapsedLabel(date, start: range.lowerBound))
@@ -136,6 +136,9 @@ public struct TrendChart: View {
     /// the mark geometry changes. Default false (the classic line). `showsArea` is ignored in bar mode.
     public var showsBars: Bool
     public var yAxisStep: Double?
+    /// Multiplies the axis labels, for a series stored on one scale and shown on another (Strain is stored
+    /// 0–100 and read 0–21). The marks and their shape do not change.
+    public var axisFactor: Double
     public var showsBarValues: Bool
     public var largeSelection: Bool
     @State private var selectedPoint: TrendPoint?
@@ -193,6 +196,7 @@ public struct TrendChart: View {
         yDomain: ClosedRange<Double>? = nil,
         workoutTimeAxis: ClosedRange<Date>? = nil,
         yAxisStep: Double? = nil,
+        axisFactor: Double = 1,
         showsBarValues: Bool = false,
         largeSelection: Bool = false
     ) {
@@ -212,6 +216,7 @@ public struct TrendChart: View {
         self.yDomain = yDomain
         self.workoutTimeAxis = workoutTimeAxis
         self.yAxisStep = yAxisStep
+        self.axisFactor = axisFactor
         self.showsBarValues = showsBarValues
         self.largeSelection = largeSelection
         let avg = sorted.isEmpty
@@ -255,6 +260,17 @@ public struct TrendChart: View {
     /// `dateFormat` default argument.
     public static func defaultDateString(_ date: Date) -> String {
         sharedDateFormatter.string(from: date)
+    }
+
+    /// Stored values whose DISPLAYED value (`value * factor`) is a round number, about four per axis.
+    static func scaledTicks(in domain: ClosedRange<Double>, factor: Double) -> [Double] {
+        let lo = domain.lowerBound * factor, hi = domain.upperBound * factor
+        guard factor > 0, hi > lo else { return [] }
+        let raw = (hi - lo) / 5
+        let magnitude = pow(10, floor(log10(raw)))
+        // Never below 1: the labels are whole numbers and would repeat.
+        let step = max(1, magnitude * ([1, 2, 5].first { $0 * magnitude >= raw } ?? 10))
+        return stride(from: (lo / step).rounded(.up) * step, through: hi, by: step).map { $0 / factor }
     }
 
     private static func axisNumberLabel(_ value: Double) -> String {
@@ -361,7 +377,8 @@ public struct TrendChart: View {
                     ForEach(displayPoints) { p in
                         AreaMark(
                             x: .value("Date", p.date),
-                            y: .value("Value", p.value),
+                            yStart: .value("Floor", ChartGrid.areaFloor(plotYDomain)),
+                            yEnd: .value("Value", p.value),
                             series: .value("Segment", p.segment)
                         )
                         .interpolationMethod(.catmullRom)
@@ -409,7 +426,11 @@ public struct TrendChart: View {
         // rose fill bled down the page behind the cards below the chart. Clipping the plot area bounds
         // every mark (line, area, points, overshoot) to the chart rectangle.
         .chartPlotStyle { plotArea in
-            if showsBarValues { plotArea.padding(.top, 18) } else { plotArea.clipped() }
+            if showsBarValues {
+                plotArea.chartReveal(bars: displayPoints.count).padding(.top, 18)
+            } else {
+                plotArea.clipped().chartReveal(bars: showsBars ? displayPoints.count : nil)
+            }
         }
         // Marks are pinned to WHOLE DAYS, not asked for by count (#2431-style label smear on Trends).
         //
@@ -423,7 +444,7 @@ public struct TrendChart: View {
         // day-only format keeps a mark from ever printing a time as well.
         .chartXAxis {
             AxisMarks(values: axisDays) { _ in
-                AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
+                AxisGridLine(stroke: ChartGrid.time).foregroundStyle(StrandPalette.hairline.opacity(0.4))
                 AxisValueLabel(format: ChartAxisDays.labelFormat(for: axisDays))
                     .foregroundStyle(StrandPalette.textTertiary)
                     .font(StrandFont.footnote)
@@ -444,9 +465,19 @@ public struct TrendChart: View {
                         }
                     }
                 }
+            } else if axisFactor != 1 {
+                AxisMarks(position: .leading, values: Self.scaledTicks(in: plotYDomain, factor: axisFactor)) { value in
+                    AxisGridLine(stroke: ChartGrid.value).foregroundStyle(ChartGrid.valueColor)
+                    AxisValueLabel {
+                        if let number = value.as(Double.self) {
+                            Text(TrendChart.axisNumberLabel(number * axisFactor))
+                                .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                        }
+                    }
+                }
             } else {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
-                AxisGridLine().foregroundStyle(StrandPalette.hairline.opacity(0.4))
+                AxisGridLine(stroke: ChartGrid.value).foregroundStyle(ChartGrid.valueColor)
                 AxisValueLabel().foregroundStyle(StrandPalette.textTertiary)
                     .font(StrandFont.footnote)
             }
@@ -508,6 +539,7 @@ public struct TrendChart: View {
                     }
                     .onEnded { _ in holdingBar = false; hoverX = nil },
                     including: showsHover && showsBars ? .all : .none)
+                .chartTouchScrub(enabled: showsHover && !showsBars) { hoverX = $0 }
                 .onContinuousHover(coordinateSpace: .local) { phase in
                     guard showsHover else { return }
                     // Update the hover position in a NON-animating transaction. Otherwise entering or

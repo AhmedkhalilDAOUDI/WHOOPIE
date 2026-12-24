@@ -44,11 +44,6 @@ enum ScoreSection: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The number shown inside the sample gauge (the 0–100 score the fraction maps to).
-    var sampleNumber: String {
-        "\(Int((sampleFraction * 100).rounded()))"
-    }
-
     /// The SF Symbol for the section header (heart/spark · flame · moon).
     var icon: String {
         switch self {
@@ -58,12 +53,20 @@ enum ScoreSection: String, CaseIterable, Identifiable {
         }
     }
 
+    var orb: ScoreOrbKind {
+        switch self {
+        case .charge: return .recovery
+        case .effort: return .strain
+        case .rest: return .sleep
+        }
+    }
+
     /// Localized display name for the section (the raw value stays the stable anchor id).
     var displayName: String {
         switch self {
-        case .charge: return String(localized: "Charge")
-        case .effort: return String(localized: "Effort")
-        case .rest:   return String(localized: "Rest")
+        case .charge: return String(localized: "Recovery")
+        case .effort: return String(localized: "Strain")
+        case .rest:   return String(localized: "Sleep")
         }
     }
 }
@@ -73,6 +76,8 @@ struct ScoringGuideView: View {
     /// used by the ⓘ affordances on the Today screen so each opens at its own score.
     var initialSection: ScoreSection? = nil
     let onClose: () -> Void
+
+    @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
 
     /// Drives the brief highlight pulse on the deep-linked section.
     @State private var highlighted: ScoreSection? = nil
@@ -89,15 +94,15 @@ struct ScoringGuideView: View {
                     VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
                         introCard
                         scoreCard(.charge,
-                                  headline: String(localized: "Charge: how recovered are you?"),
-                                  body: String(localized: "Led by your heart-rate variability (HRV) measured against your own personal baseline, plus resting heart rate, last night's Rest, breathing rate, and a skin-temperature signal (an early illness or overreach flag). Higher HRV versus your baseline means more Charge. WHOOPIE needs a few nights to learn your baseline first. Until then you'll see “Calibrating”."),
+                                  headline: String(localized: "Recovery: how recovered are you?"),
+                                  body: String(localized: "Led by your heart-rate variability (HRV) measured against your own personal baseline, plus resting heart rate, last night's Sleep score, breathing rate, and a skin-temperature signal (an early illness or overreach flag). Higher HRV versus your baseline means a higher Recovery. VITÆ needs a few nights to learn your baseline first. Until then you'll see “Calibrating”."),
                                   vsWhoop: String(localized: "Same core idea as WHOOP's Recovery % (HRV-led recovery), but our weighting and baseline maths are our own, and openly documented."))
                         scoreCard(.effort,
-                                  headline: String(localized: "Effort: how hard did your heart work?"),
-                                  body: String(localized: "Your cardiovascular load. WHOOPIE turns every second of heart rate into a training-impulse using heart-rate-reserve zones (Karvonen), weights time in harder zones more heavily (Edwards / Banister), and places it on a logarithmic 0-100 scale, so easy days sit low and an all-out day approaches 100, which stays genuinely rare. A long walk with little cardio still counts, through a steps / active-energy floor."),
-                                  vsWhoop: String(localized: "Same cardiovascular-load idea as WHOOP's Day Strain (0-21). We rescaled the top of the ladder from 21 to 100 so all three scores share one scale. The rungs didn't move, so a 100 is as rare as a 21.0 was."))
+                                  headline: String(localized: "Strain: how hard did your heart work?"),
+                                  body: String(localized: "Your cardiovascular load. VITÆ turns every second of heart rate into a training-impulse using heart-rate-reserve zones (Karvonen), weights time in harder zones more heavily (Edwards / Banister), and places it on a logarithmic scale, so easy days sit low and an all-out day approaches the top, which stays genuinely rare. A long walk with little cardio still counts, through a steps / active-energy floor."),
+                                  vsWhoop: String(localized: "Same cardiovascular-load idea as WHOOP's Day Strain, but computed with our own openly documented maths."))
                         scoreCard(.rest,
-                                  headline: String(localized: "Rest: how restorative was your sleep?"),
+                                  headline: String(localized: "Sleep: how restorative was it?"),
                                   body: String(localized: "A blend of how long you slept versus your personal need (the biggest factor), how efficiently (asleep versus in bed), how much was restorative (deep + REM sleep), and how consistent your sleep and wake timing is."),
                                   vsWhoop: String(localized: "Similar in spirit to WHOOP's Sleep Performance %; our composite is our own."))
                         confidenceCard
@@ -131,12 +136,12 @@ struct ScoringGuideView: View {
     private var header: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("YOUR DAILY SCORES").font(StrandFont.overline)
+                Text("Your daily scores").strandCase().font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.textTertiary)
                 Text("How your scores work").font(StrandFont.rounded(26, weight: .bold))
                     .foregroundStyle(StrandPalette.textPrimary)
-                Text("Charge · Effort · Rest").font(StrandFont.caption)
+                Text("Recovery · Strain · Sleep").font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textSecondary)
             }
             Spacer()
@@ -157,8 +162,8 @@ struct ScoringGuideView: View {
             Button(action: onClose) {
                 Text("Got it").frame(minWidth: 120).padding(.vertical, 4)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(StrandPalette.accent)
+            .noopBordered(prominent: true)
+            .tint(StrandPalette.accentFill)
             .keyboardShortcut(.defaultAction)
         }
         .padding(16)
@@ -169,18 +174,18 @@ struct ScoringGuideView: View {
     private var introCard: some View {
         NoopCard {
             VStack(alignment: .leading, spacing: 14) {
-                Text("THE THREE SCORES").font(StrandFont.overline)
+                Text("The three scores").strandCase().font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.textSecondary)
-                Text("WHOOPIE gives you three daily scores (Charge, Effort and Rest), each on a 0-100 scale. They're built from your strap's raw signals using published, peer-reviewed sport science, and computed entirely on your device. They are NOT WHOOP's scores: we don't have WHOOP's private algorithms and don't pretend to. They aim at the same three questions using open science, so they'll usually track WHOOP's in direction, but won't match number-for-number. And that's the point.")
+                Text("VITÆ gives you three daily scores: Recovery and Sleep run from 0 to 100, Strain from 0 to \(UnitFormatter.effortScaleMax(UnitPrefs.resolveEffortScale(effortScaleRaw))). They're built from your strap's raw signals using published, peer-reviewed sport science, and computed entirely on your device. They are NOT WHOOP's scores: we don't have WHOOP's private algorithms and don't pretend to. They aim at the same three questions using open science, so they'll usually track WHOOP's in direction, but won't match number-for-number. And that's the point.")
                     .font(StrandFont.subhead)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 // The three accents as a quick legend, echoing the section colours below.
                 HStack(spacing: 16) {
-                    legendDot(.charge, String(localized: "Charge"))
-                    legendDot(.effort, String(localized: "Effort"))
-                    legendDot(.rest, String(localized: "Rest"))
+                    legendDot(.charge, String(localized: "Recovery"))
+                    legendDot(.effort, String(localized: "Strain"))
+                    legendDot(.rest, String(localized: "Sleep"))
                 }
                 .padding(.top, 2)
             }
@@ -212,14 +217,16 @@ struct ScoringGuideView: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 8) {
+                            #if !os(iOS)   // the orb beside it already names the score
                             Image(systemName: section.icon)
                                 .font(.system(size: 16))
                                 .foregroundStyle(section.accent)
                                 .accessibilityHidden(true)
+                            #endif
                             Text(section.displayName)
                                 .font(StrandFont.overline)
                                 .tracking(StrandFont.overlineTracking)
-                                .textCase(.uppercase)
+                                .strandCase()
                                 .foregroundStyle(section.accent)
                         }
                         Text(headline).font(StrandFont.headline)
@@ -236,7 +243,7 @@ struct ScoringGuideView: View {
                 HStack(alignment: .top, spacing: 8) {
                     Text("vs WHOOP").font(StrandFont.overline)
                         .tracking(StrandFont.overlineTracking)
-                        .textCase(.uppercase)
+                        .strandCase()
                         .foregroundStyle(section.accent)
                         .padding(.top, 1)
                     Text(vsWhoop)
@@ -263,19 +270,26 @@ struct ScoringGuideView: View {
     /// Today hero rings. Decorative ("what a strong day looks like"), so it's hidden from VoiceOver by the
     /// caller. Replaces the old per-section BevelGauge(bloomActive: true).
     private func sampleRing(_ section: ScoreSection) -> some View {
-        VStack(spacing: 5) {
+        let format: (Double) -> String = { section == .effort
+            ? UnitFormatter.effortDisplay($0, scale: UnitPrefs.resolveEffortScale(effortScaleRaw))
+            : "\(Int($0.rounded()))" }
+        return VStack(spacing: 5) {
+            #if os(iOS)
+            ScoreOrb(section.orb, text: format(section.sampleFraction * 100), diameter: 84)
+            #else
             GlowRing(
                 fraction: section.sampleFraction,
                 value: section.sampleFraction * 100,
-                format: { "\(Int($0.rounded()))" },
+                format: format,
                 color: section.accent,
                 diameter: 76,
                 lineWidth: 8
             )
+            #endif
             Text(section.displayName)
                 .font(StrandFont.overline)
                 .tracking(StrandFont.overlineTracking)
-                .textCase(.uppercase)
+                .strandCase()
                 .foregroundStyle(StrandPalette.textTertiary)
         }
     }
@@ -283,7 +297,7 @@ struct ScoringGuideView: View {
     private var confidenceCard: some View {
         NoopCard {
             VStack(alignment: .leading, spacing: 12) {
-                Text("How sure is WHOOPIE?  ·  Solid · Building · Calibrating")
+                Text("How sure is VITÆ?  ·  Solid · Building · Calibrating")
                     .font(StrandFont.headline)
                     .foregroundStyle(StrandPalette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -293,7 +307,7 @@ struct ScoringGuideView: View {
                     StatePill("Building", tone: .warning, showsDot: true)
                     StatePill("Calibrating", tone: .neutral, showsDot: true)
                 }
-                Text("Every score carries a small honesty label. Calibrating means WHOOPIE is still learning your baseline, or doesn't have enough data yet. Building means there's enough to show, but it's thin. Solid means full inputs are present. When WHOOPIE can't compute a score honestly, it shows nothing rather than a fake number.")
+                Text("Every score carries a small honesty label. Calibrating means VITÆ is still learning your baseline, or doesn't have enough data yet. Building means there's enough to show, but it's thin. Solid means full inputs are present. When VITÆ can't compute a score honestly, it shows nothing rather than a fake number.")
                     .font(StrandFont.subhead)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

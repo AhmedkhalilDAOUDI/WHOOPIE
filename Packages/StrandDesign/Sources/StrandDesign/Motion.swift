@@ -33,6 +33,18 @@ public enum StrandMotion {
     /// One breath cycle for ambient pulsing (bloom, listening flatline).
     public static let breathPeriod: Double = 3.2
 
+    // MARK: Press and slide
+    //
+    // Timings from transitions.dev: down fast, back up a little slower, and one strong ease-out for both.
+
+    /// Press feedback: 80 ms down, 150 ms release.
+    public static func press(_ pressed: Bool) -> Animation {
+        .timingCurve(0.22, 1, 0.36, 1, duration: pressed ? 0.08 : 0.15)
+    }
+
+    /// A selection thumb travelling between segments.
+    public static let slide = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.25)
+
     // MARK: Curves
 
     /// Ease for the ring/gauge draw-in when a value changes.

@@ -93,8 +93,8 @@ struct XiaomiBandView: View {
         }
         var caption: String {
             switch self {
-            case .week: return String(localized: "7 DAYS"); case .month: return String(localized: "30 DAYS"); case .quarter: return String(localized: "90 DAYS")
-            case .half: return String(localized: "180 DAYS"); case .year: return String(localized: "365 DAYS"); case .all: return String(localized: "ALL TIME")
+            case .week: return String(localized: "7 days").strandCaps; case .month: return String(localized: "30 days").strandCaps; case .quarter: return String(localized: "90 days").strandCaps
+            case .half: return String(localized: "180 days").strandCaps; case .year: return String(localized: "365 days").strandCaps; case .all: return String(localized: "All time").strandCaps
             }
         }
         var name: String {
@@ -165,7 +165,7 @@ struct XiaomiBandView: View {
             .chart("Peak heart rate", "max_hr", roseGradient, 80...170, { "\(Int($0.rounded())) bpm" }),
             .chart("Blood oxygen", "spo2", cyanGradient, 90...100, { String(format: "%.0f%%", $0) }),
             .hypnogram,
-            .header("Sleep", "Rest"),
+            .header("Sleep", "Overnight"),
             .chart("Time asleep", "sleep_total_min", purpleGradient, 240...600, { durationString($0) }),
             .chart("Deep sleep", "sleep_deep_min", purpleGradient, 0...180, { durationString($0) }),
             .chart("REM sleep", "sleep_rem_min", purpleGradient, 0...180, { durationString($0) }),

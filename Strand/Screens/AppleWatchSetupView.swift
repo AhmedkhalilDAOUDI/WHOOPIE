@@ -69,10 +69,10 @@ struct AppleWatchSetupView: View {
     private var header: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("APPLE WATCH").font(StrandFont.overline)
+                Text(verbatim: "Apple Watch").strandCase().font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.textTertiary)
-                Text("Use WHOOPIE with your watch").font(StrandFont.rounded(26, weight: .bold))
+                Text("Use VITÆ with your watch").font(StrandFont.rounded(26, weight: .bold))
                     .foregroundStyle(StrandPalette.textPrimary)
                 Text(step == .intro ? "What to expect" : "Connect Apple Health")
                     .font(StrandFont.caption)
@@ -100,8 +100,8 @@ struct AppleWatchSetupView: View {
                 } label: {
                     Text("Continue").frame(minWidth: 120).padding(.vertical, 4)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(StrandPalette.accent)
+                .noopBordered(prominent: true)
+                .tint(StrandPalette.accentFill)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityHint("Goes to the Apple Health permission step")
             }
@@ -111,7 +111,7 @@ struct AppleWatchSetupView: View {
                 Button("Back") {
                     withAnimation(.easeInOut(duration: 0.2)) { step = .intro }
                 }
-                .buttonStyle(.bordered)
+                .noopBordered()
                 .tint(StrandPalette.accent)
                 Spacer()
                 #if os(iOS)
@@ -121,8 +121,8 @@ struct AppleWatchSetupView: View {
                     } label: {
                         Text("Done").frame(minWidth: 120).padding(.vertical, 4)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(StrandPalette.accent)
+                    .noopBordered(prominent: true)
+                    .tint(StrandPalette.accentFill)
                     .keyboardShortcut(.defaultAction)
                 } else {
                     Button("Not now") { onClose() }
@@ -131,7 +131,7 @@ struct AppleWatchSetupView: View {
                 }
                 #else
                 Button("Close") { onClose() }
-                    .buttonStyle(.bordered)
+                    .noopBordered()
                     .tint(StrandPalette.accent)
                 #endif
             }
@@ -153,12 +153,12 @@ struct AppleWatchSetupView: View {
                             .background(StrandPalette.accent.opacity(0.14),
                                         in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .accessibilityHidden(true)
-                        Text("Your watch, WHOOPIE's brain")
+                        Text("Your watch, VITÆ's brain")
                             .font(StrandFont.headline)
                             .foregroundStyle(StrandPalette.textPrimary)
                         Spacer(minLength: 0)
                     }
-                    Text("No chest strap? No problem. WHOOPIE can run off only your Apple Watch. It reads your watch's data through Apple Health and works out your Charge, Rest, Effort and Fitness Age right here on your phone. Everything stays on the device.")
+                    Text("No chest strap? No problem. VITÆ can run off only your Apple Watch. It reads your watch's data through Apple Health and works out your Recovery, Sleep, Strain and Fitness Age right here on your phone. Everything stays on the device.")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -169,7 +169,7 @@ struct AppleWatchSetupView: View {
             goodAtCard
             lighterCard
 
-            Text("Want the full breakdown of every metric and how sure WHOOPIE is about each one? The \u{201C}About Apple Watch data\u{201D} page in Settings has the honest table.")
+            Text("Want the full breakdown of every metric and how sure VITÆ is about each one? The \u{201C}About Apple Watch data\u{201D} page in Settings has the honest table.")
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -183,10 +183,11 @@ struct AppleWatchSetupView: View {
                 Text("WHAT IT'S GREAT AT").font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.statusPositive)
-                bullet("bed.double.fill", String(localized: "Sleep & Rest"),
-                       String(localized: "Apple's sleep stages are strong, and they drive your Rest score directly."))
+                bullet("bed.double.fill", String(localized: "Sleep"),
+                       String(localized: "Apple's sleep stages are strong, and they drive your Sleep score directly."),
+                       scoreKey: HeroRingMetric.rest)
                 bullet("figure.walk", String(localized: "Steps & workouts"),
-                       String(localized: "Steps, active energy and logged workouts feed your Effort. Dense and reliable."))
+                       String(localized: "Steps, active energy and logged workouts feed your Strain. Dense and reliable."))
                 bullet("bolt.heart.fill", String(localized: "Fitness Age"),
                        String(localized: "Built from the watch's cardio-fitness VO₂ max, the same number the Fitness app shows."))
             }
@@ -201,21 +202,21 @@ struct AppleWatchSetupView: View {
                     .tracking(StrandFont.overlineTracking)
                     .foregroundStyle(StrandPalette.statusWarning)
                 bullet("heart.fill", String(localized: "Recovery takes about a week"),
-                       String(localized: "A watch samples your heart-rate variability rather than streaming it all night, so your Charge score needs roughly seven nights to calibrate. Until then WHOOPIE shows \u{201C}needs more data\u{201D}, never a guessed number."))
+                       String(localized: "A watch samples your heart-rate variability rather than streaming it all night, so your Recovery score needs roughly seven nights to calibrate. Until then VITÆ shows \u{201C}needs more data\u{201D}, never a guessed number."))
                 bullet("drop.degreesign", String(localized: "A couple of metrics depend on your model"),
-                       String(localized: "Wrist temperature needs Series 8 or later, and the newest US units dropped the blood-oxygen sensor. Where a sensor isn't there, WHOOPIE reads \u{201C}not available\u{201D} instead of zero."))
+                       String(localized: "Wrist temperature needs Series 8 or later, and the newest US units dropped the blood-oxygen sensor. Where a sensor isn't there, VITÆ reads \u{201C}not available\u{201D} instead of zero."))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func bullet(_ icon: String, _ title: String, _ detail: String) -> some View {
+    private func bullet(_ icon: String, _ title: String, _ detail: String, scoreKey: String? = nil) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(StrandPalette.textSecondary)
-                .frame(width: 22)
-                .accessibilityHidden(true)
+            MetricGlyph(key: scoreKey, symbol: icon, orbSize: 22) {
+                $0.font(.system(size: 15, weight: .semibold)).foregroundStyle(StrandPalette.textSecondary)
+            }
+            .frame(width: 22)
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(StrandFont.subhead)
@@ -277,7 +278,7 @@ struct AppleWatchSetupView: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                 case .unknown, .denied:
-                    Text("WHOOPIE reads your heart rate, HRV, resting heart rate, sleep, steps, energy and VO₂ max from Apple Health to compute your scores. It all stays on this iPhone, and you pick exactly what to share on the next screen.")
+                    Text("VITÆ reads your heart rate, HRV, resting heart rate, sleep, steps, energy and VO₂ max from Apple Health to compute your scores. It all stays on this iPhone, and you pick exactly what to share on the next screen.")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -291,14 +292,14 @@ struct AppleWatchSetupView: View {
                     .buttonStyle(NoopButtonStyle(.primary, fullWidth: true))
                     .accessibilityHint("Shows the Apple Health permission sheet")
                     if health.auth == .denied {
-                        Text("If you don't see the prompt, turn WHOOPIE on under Settings › Health › Data Access & Devices.")
+                        Text("If you don't see the prompt, turn VITÆ on under Settings › Health › Data Access & Devices.")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
                 case .authorized:
-                    Text("You're connected. WHOOPIE is reading your Apple Watch data now. Your Charge score will spend its first week or so calibrating, then settle in.")
+                    Text("You're connected. VITÆ is reading your Apple Watch data now. Your Recovery score will spend its first week or so calibrating, then settle in.")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -330,7 +331,7 @@ struct AppleWatchSetupView: View {
                         .font(StrandFont.headline)
                         .foregroundStyle(StrandPalette.textPrimary)
                 }
-                Text("Apple Health lives on the iPhone, not the Mac, so connecting your Apple Watch happens there. Open WHOOPIE on your iPhone, head to Settings, and run this same Apple Watch setup. Your scores then show up across your devices.")
+                Text("Apple Health lives on the iPhone, not the Mac, so connecting your Apple Watch happens there. Open VITÆ on your iPhone, head to Settings, and run this same Apple Watch setup. Your scores then show up across your devices.")
                     .font(StrandFont.subhead)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

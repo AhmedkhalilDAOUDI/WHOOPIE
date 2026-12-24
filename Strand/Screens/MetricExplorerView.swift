@@ -42,6 +42,13 @@ private func longDate(_ d: Date) -> String {
 /// The category accent (colour communicates category only — never decoration).
 private func metricAccent(_ m: MetricDescriptor) -> Color {
     switch m.key {
+    #if os(iOS)
+    case "recovery":
+        return StrandPalette.chargeColor
+    case "sleep_performance", "hours_vs_needed_pct", "sleep_consistency", "restorative_pct", "restorative_min",
+         "sleep_efficiency", "sleep_total_min", "sleep_deep_min", "sleep_rem_min":
+        return StrandPalette.restColor
+    #endif
     case "recovery", "sleep_performance", "hours_vs_needed_pct", "sleep_consistency",
          "restorative_pct", "restorative_min", "sleep_efficiency", "sleep_total_min",
          "sleep_deep_min", "sleep_rem_min":
@@ -65,9 +72,20 @@ private func metricAccent(_ m: MetricDescriptor) -> Color {
     }
 }
 
+#if os(iOS)
+private func scoreMetric(_ metric: MetricDescriptor) -> WhoopieMetric? {
+    ScoreOrbKind(metricKey: metric.key).map(WhoopieMetric.init)
+}
+#endif
+
 /// The gradient for a metric's trend line — strain/recovery ride their data scales;
 /// everything else uses a flat tint of its category accent.
 private func metricGradient(_ m: MetricDescriptor) -> Gradient {
+    #if os(iOS)
+    if let score = scoreMetric(m) {
+        return Gradient(colors: [score.color.opacity(0.65), score.color])
+    }
+    #endif
     if m.category == "Effort" { return StrandPalette.strainGradient }
     if m.key == "recovery" { return StrandPalette.recoveryGradient }
     let c = metricAccent(m)
@@ -664,9 +682,9 @@ private struct MetricRow: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(StrandPalette.surfaceInset)
-                Image(systemName: metric.icon)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(metricAccent(metric))
+                MetricGlyph(key: metric.key, symbol: metric.icon, orbSize: 30) {
+                    $0.font(.system(size: 15, weight: .medium)).foregroundStyle(metricAccent(metric))
+                }
             }
             .frame(width: 34, height: 34)
 
@@ -800,6 +818,26 @@ struct MetricDetailView: View {
     private var loadTaskID: String {
         MetricDetailSteps.loadIdentity(metricID: metric.id, refreshSequence: repo.refreshSeq,
                                        skinTemperatureStyle: skinTempDisplayRaw, range: range)
+    }
+
+    private var detailTitle: String {
+        #if os(iOS)
+        switch metric.key {
+        case HeroRingMetric.charge: return String(localized: "Recovery")
+        case HeroRingMetric.effort: return String(localized: "Strain")
+        case HeroRingMetric.rest: return String(localized: "Sleep")
+        default: break
+        }
+        #endif
+        return metric.title
+    }
+
+    private var usesScoreOrb: Bool {
+        #if os(iOS)
+        scoreMetric(metric) != nil
+        #else
+        false
+        #endif
     }
 
     // MARK: Derived
@@ -1053,21 +1091,29 @@ struct MetricDetailView: View {
         // plain canvas when off.
         .background(alignment: .top) {
             ZStack(alignment: .top) {
+                #if os(iOS)
+                WhoopieBackground()
+                #else
                 StrandPalette.surfaceBase
+                #endif
                 // Custom background image (#custom-background) OVERRIDES the sky, full-bleed.
                 if backgroundStore.isActive {
                     BackgroundImageBackdrop()
-                } else if showDayCycleBackground {
+                }
+                #if !os(iOS)
+                // iPhone screens sit on `WhoopieBackground`, as in `ScreenScaffold`.
+                if !backgroundStore.isActive && showDayCycleBackground && !usesScoreOrb {
                     LiquidSkyStatic(hour: nil, settleStrength: skyBehindCards ? 0.78 : 1)
                         .frame(maxWidth: .infinity)
                         .frame(height: skyBehindCards ? nil : 240, alignment: .top)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
+                #endif
             }
             .ignoresSafeArea()
         }
-        .navigationTitle(metric.title)
+        .navigationTitle(detailTitle)
         .task(id: loadTaskID) { await load() }
         // Range changes the window, hence the correlation inputs — recompute the
         // cached scan rather than letting `correlationCard` run it inside body.
@@ -1294,8 +1340,8 @@ struct MetricDetailView: View {
                 // Category + title on their OWN full-width row so a long title ("Heart Rate Variability")
                 // is never crushed into a letter-per-line column by the range pill (2026-07-02).
                 if !isStepsDetail { VStack(alignment: .leading, spacing: 2) {
-                    Text(MetricCatalog.categoryDisplayName(metric.category).uppercased()).strandOverline()
-                    Text(metric.title)
+                    Text(MetricCatalog.categoryDisplayName(metric.category).strandCaps).strandOverline()
+                    Text(detailTitle)
                         .font(StrandFont.title2)
                         .foregroundStyle(StrandPalette.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1314,7 +1360,11 @@ struct MetricDetailView: View {
                 // well — never over the chart below.
                 HStack {
                     Spacer(minLength: 0)
-                    if let fraction, let v = value {
+                    if usesScoreOrb, let v = value {
+                        #if os(iOS)
+                        scoreHeader(value: v, asOf: asOf)
+                        #endif
+                    } else if let fraction, let v = value {
                         VStack(spacing: 10) {
                             ZStack {
                                 // The big hero vessel stays live (animated) — the one sloshing gauge on the
@@ -1400,6 +1450,28 @@ struct MetricDetailView: View {
         }
     }
 
+    #if os(iOS)
+    /// Use the same point as the chart. Strain always uses the 21-point scale inside the orb.
+    private func scoreHeader(value: Double, asOf: String) -> some View {
+        let score = scoreMetric(metric) ?? .recovery
+        let displayed = metric.key == HeroRingMetric.effort
+            ? UnitFormatter.effortValue(value, scale: .whoop) : value
+        return HStack(spacing: NoopMetrics.space3) {
+            WhoopieScoreOrb(metric: score, value: displayed, size: 136)
+            VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                if metric.key == HeroRingMetric.effort {
+                    Text("Strain out of 21").font(StrandFont.subhead).foregroundStyle(score.color)
+                }
+                Text(asOf)
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+    #endif
+
     // MARK: Range bar
 
     private func rangeBar(effectiveRange: ExploreRange,
@@ -1410,8 +1482,8 @@ struct MetricDetailView: View {
                                    windowFellBack: windowFellBack)
         return VStack(alignment: .leading, spacing: 8) {
             if !isStepsDetail { VStack(alignment: .leading, spacing: 2) {
-                Text(MetricCatalog.categoryDisplayName(metric.category).uppercased()).strandOverline()
-                Text(metric.title)
+                Text(MetricCatalog.categoryDisplayName(metric.category).strandCaps).strandOverline()
+                Text(detailTitle)
                     .font(StrandFont.title2)
                     .foregroundStyle(StrandPalette.textPrimary)
             } }
@@ -1485,7 +1557,7 @@ struct MetricDetailView: View {
             : nil
         let stepsResolution = MetricDetailSteps.resolution(for: effectiveRange)
         return ChartCard(
-            title: isStepsDetail ? LocalizedStringKey("Historical trend") : LocalizedStringKey("\(metric.title)"),
+            title: isStepsDetail ? LocalizedStringKey("Historical trend") : LocalizedStringKey("\(detailTitle)"),
             subtitle: subtitle,
             trailing: "\(heroValue) · \(asOf)",
             height: NoopMetrics.chartHeight + (isStepsDetail ? 70 : 0),
@@ -1517,6 +1589,7 @@ struct MetricDetailView: View {
                 },
                 accessibilityLabel: stepsAccessibility,
                 yAxisStep: isStepsDetail ? 5000 : nil,
+                axisFactor: metric.isEffort ? UnitFormatter.effortValue(1, scale: effortScale) : 1,
                 showsBarValues: isStepsDetail && (effectiveRange == .week || effectiveRange == .twoWeeks),
                 largeSelection: isStepsDetail
             )
@@ -1819,10 +1892,11 @@ struct MetricDetailView: View {
     private func correlationRowView(_ row: CorrRow) -> some View {
         let color = correlationColor(row.r)
         HStack(spacing: 12) {
-            Image(systemName: row.metric.icon)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(StrandPalette.textSecondary)
-                .frame(width: 22)
+            MetricGlyph(key: row.metric.key, symbol: row.metric.icon, orbSize: 22) {
+                $0.font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .frame(width: 22)
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.metric.title)
                     .font(StrandFont.body)

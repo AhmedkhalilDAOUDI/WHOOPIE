@@ -29,7 +29,7 @@ struct NOOPProvider: TimelineProvider {
 }
 
 /// The glanceable widget — the iOS analogue of the macOS menu-bar extra.
-/// Home Screen families mirror Today's hero trio (Charge · Effort · Rest) as score rings. Lock Screen
+/// Home Screen families mirror Today's hero trio (Charge · Effort · Rest) as score orbs. Lock Screen
 /// accessories are compact: a single line, a gauge, or the rectangular glyph-over-value trio.
 struct NOOPWidgetView: View {
     @Environment(\.widgetFamily) private var family
@@ -82,24 +82,24 @@ struct NOOPWidgetView: View {
 
     private var inlineText: String {
         var parts: [String] = []
-        if let r = snap.recovery { parts.append("Charge \(r)%") }
+        if let r = snap.recovery { parts.append("Recovery \(r)%") }
         if let b = snap.bpm { parts.append("\(b) bpm") }
-        return parts.isEmpty ? "NOOP" : parts.joined(separator: " · ")
+        return parts.isEmpty ? "VITÆ" : parts.joined(separator: " · ")
     }
 
     // MARK: - Lock Screen accessories
 
     private var recoveryGauge: some View {
-        Gauge(value: Double(snap.recovery ?? 0), in: 0...100) {
-            Image(systemName: "heart.fill")
-        } currentValueLabel: {
-            Text(snap.recovery.map { "\($0)" } ?? "–")
+        GeometryReader { box in
+            ScoreOrb(.recovery, text: snap.recovery.map(String.init), diameter: min(box.size.width, box.size.height))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .gaugeStyle(.accessoryCircular)
-        .tint(chargeColor)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Recovery"))
+        .accessibilityValue(Text(snap.recovery.map { "\($0) out of 100" } ?? "No data"))
     }
 
-    /// Lock-Screen rectangular accessory: Charge · Effort · Rest, same trio as the Home Screen rings.
+    /// Lock-Screen rectangular accessory: Charge · Effort · Rest, same trio as the Home Screen orbs.
     private var rectangular: some View {
         // The lock screen gives this family roughly 72pt of height for everything. A "NOOP" title spent
         // a whole row of that restating which widget the user chose to add, leaving the three scores —
@@ -113,11 +113,11 @@ struct NOOPWidgetView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             HStack(alignment: .top, spacing: 0) {
-                accessoryScore("Charge", symbol: "figure.mind.and.body",
+                accessoryScore("Recovery", orb: .recovery,
                                text: snap.recovery.map { "\($0)%" }, tint: chargeColor)
-                accessoryScore("Effort", symbol: "figure.strengthtraining.traditional",
+                accessoryScore("Strain", orb: .strain,
                                text: effortText, tint: effortColor)
-                accessoryScore("Rest", symbol: "moon.fill",
+                accessoryScore("Sleep", orb: .sleep,
                                text: snap.rest.map { "\($0)%" }, tint: restColor)
             }
         }
@@ -135,15 +135,9 @@ struct NOOPWidgetView: View {
     ///
     /// The `.fullColor` branch is defensive rather than hot: this family renders `.vibrant` on the lock
     /// screen and in StandBy, so the tint realistically only reaches a gallery preview.
-    private func accessoryScore(_ label: String, symbol: String, text: String?, tint: Color) -> some View {
+    private func accessoryScore(_ label: String, orb: ScoreOrbKind, text: String?, tint: Color) -> some View {
         VStack(spacing: 1) {
-            // Glyph over value, the shape the request asked for. A 9pt word under each number was
-            // spending scarce height on text nobody needs twice — the icons carry the metric identity.
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(renderingMode == .fullColor
-                                 ? AnyShapeStyle(StrandPalette.textTertiary)
-                                 : AnyShapeStyle(HierarchicalShapeStyle.secondary))
+            ScoreOrbImage(orb).frame(width: 24, height: 24)
             Text(text ?? "–")
                 .font(.system(size: 15, weight: .semibold, design: .rounded))
                 .foregroundStyle(scoreStyle(hasValue: text != nil, tint: tint))
@@ -174,13 +168,13 @@ struct NOOPWidgetView: View {
 
     // MARK: - Home Screen: systemSmall
 
-    /// Compact three-ring hero. Diameter is capped so three hard-framed circles fit the narrowest
+    /// Compact three-orb hero. Diameter is capped so three hard-framed orbs fit the narrowest
     /// systemSmall content width (SE ~128pt after padding) without overlapping — see review on #1022.
     private var small: some View {
         VStack(spacing: 6) {
             headerRow
-            // 40pt × 3 = 120 ≤ 128 (SE) / 138 (15 Pro) content widths after 10pt padding.
-            scoreRings(diameter: 40, lineWidth: 4, labelFont: .system(size: 9, weight: .medium))
+            // 42pt × 3 = 126 ≤ 128 (SE) / 138 (15 Pro) content widths after 10pt padding.
+            scoreOrbs(diameter: 42, labelFont: .system(size: 9, weight: .medium))
             Spacer(minLength: 0)
             vitalsFooter(compact: true)
         }
@@ -189,11 +183,11 @@ struct NOOPWidgetView: View {
 
     // MARK: - Home Screen: systemMedium
 
-    /// Wider three-ring row with room for a fuller vitals footer (live HR + strap battery).
+    /// Wider three-orb row with room for a fuller vitals footer (live HR + strap battery).
     private var medium: some View {
         VStack(spacing: 8) {
             headerRow
-            scoreRings(diameter: 72, lineWidth: 7, labelFont: .caption2)
+            scoreOrbs(diameter: 80, labelFont: .caption2)
             Spacer(minLength: 0)
             vitalsFooter(compact: false)
         }
@@ -202,11 +196,11 @@ struct NOOPWidgetView: View {
 
     // MARK: - Home Screen: systemLarge
 
-    /// Rings on top, then the richer stat grid (HRV, RHR, live HR, battery) — "show me more".
+    /// Orbs on top, then the richer stat grid (HRV, RHR, live HR, battery) — "show me more".
     private var large: some View {
         VStack(alignment: .leading, spacing: 12) {
             headerRow
-            scoreRings(diameter: 88, lineWidth: 8, labelFont: .caption)
+            scoreOrbs(diameter: 100, labelFont: .caption)
             Divider()
             HStack(alignment: .top, spacing: 0) {
                 statCell("HRV", value: snap.hrv.map { "\($0)" }, unit: "ms",
@@ -231,7 +225,7 @@ struct NOOPWidgetView: View {
 
     private var headerRow: some View {
         HStack {
-            Text("WHOOPIE")
+            Text("VITÆ")
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(StrandPalette.textSecondary)
             Spacer()
@@ -242,46 +236,20 @@ struct NOOPWidgetView: View {
         }
     }
 
-    /// The Today hero trio as static score rings (widget-safe: no draw-in animation / onAppear race).
-    /// Order matches TodayView: Charge · Effort · Rest. Each cell is honest-null ("–") until scored.
-    private func scoreRings(diameter: CGFloat, lineWidth: CGFloat, labelFont: Font) -> some View {
+    /// The three scores as still orbs. Order matches TodayView: Charge · Effort · Rest. Each cell is honest-null ("–") until scored.
+    private func scoreOrbs(diameter: CGFloat, labelFont: Font) -> some View {
         HStack(alignment: .top, spacing: 0) {
-            WidgetScoreRing(
-                text: snap.recovery.map(String.init),
-                fraction: snap.recovery.map { Double($0) / 100 },
-                label: "Charge",
-                color: chargeColor,
-                diameter: diameter,
-                lineWidth: lineWidth,
-                labelFont: labelFont,
-                accessibilityOutOf: 100
-            )
-            WidgetScoreRing(
-                text: effortText,
-                // Fill is always the stored 0–100 axis so WHOOP 0–21 and native 0–100 agree on arc length.
-                fraction: snap.effort.map { Double($0) / 100 },
-                label: "Effort",
-                color: effortColor,
-                diameter: diameter,
-                lineWidth: lineWidth,
-                labelFont: labelFont,
-                accessibilityOutOf: (snap.effortWhoop == true) ? 21 : 100
-            )
-            WidgetScoreRing(
-                text: snap.rest.map(String.init),
-                fraction: snap.rest.map { Double($0) / 100 },
-                label: "Rest",
-                color: restColor,
-                diameter: diameter,
-                lineWidth: lineWidth,
-                labelFont: labelFont,
-                accessibilityOutOf: 100
-            )
+            WidgetScoreOrb(orb: .recovery, text: snap.recovery.map(String.init), label: "Recovery",
+                           diameter: diameter, labelFont: labelFont, outOf: 100)
+            WidgetScoreOrb(orb: .strain, text: effortText, label: "Strain",
+                           diameter: diameter, labelFont: labelFont, outOf: (snap.effortWhoop == true) ? 21 : 100)
+            WidgetScoreOrb(orb: .sleep, text: snap.rest.map(String.init), label: "Sleep",
+                           diameter: diameter, labelFont: labelFont, outOf: 100)
         }
         .frame(maxWidth: .infinity)
     }
 
-    /// Home-Screen footer: heart rate, HRV, strap battery, under the score rings.
+    /// Home-Screen footer: heart rate, HRV, strap battery, under the score orbs.
     ///
     /// `heart.fill` is HR and `waveform.path.ecg` is HRV, which is the metric pairing the rest of the app
     /// uses — `TodayView` renders them as adjacent rows that way, and `DashboardCards`,
@@ -322,7 +290,7 @@ struct NOOPWidgetView: View {
     /// localized and render English anyway.
     private func vital(symbol: String, text: String?, name: String, spoken: String?) -> some View {
         Label(text ?? "–", systemImage: symbol)
-            // Collapse first, like `accessoryScore` and `WidgetScoreRing` already do. A `Label` under
+            // Collapse first, like `accessoryScore` and `WidgetScoreOrb` already do. A `Label` under
             // `.titleAndIcon` renders an image beside a text, so without this the bare number stays its
             // own element and whether the label below wins is SwiftUI container semantics rather than
             // something this file decides. Every other labelled graphic here ignores its children.
@@ -359,60 +327,31 @@ struct NOOPWidgetView: View {
     }
 }
 
-// MARK: - WidgetScoreRing
+// MARK: - WidgetScoreOrb
 
-/// A static, widget-safe score ring: full-circle track + solid arc + centre number + caption.
-/// Deliberately avoids `GlowRing`'s draw-in `@State` animation — WidgetKit timelines don't reliably
-/// fire `onAppear`, so an animated ring can freeze empty (0 fill) until the next timeline rebuild.
-private struct WidgetScoreRing: View {
-    /// Centre read-out already formatted (whole number, or one-decimal WHOOP Effort).
+/// One score in its orb over its name. A still image, because a widget cannot animate or host the live orb.
+private struct WidgetScoreOrb: View {
+    let orb: ScoreOrbKind
+    /// Already formatted (whole number, or one-decimal Strain); nil is unscored.
     let text: String?
-    /// Arc fill 0…1; nil draws the empty track only (unscored).
-    let fraction: Double?
     let label: String
-    let color: Color
     let diameter: CGFloat
-    let lineWidth: CGFloat
     let labelFont: Font
-    let accessibilityOutOf: Int
-
-    private var clampedFraction: CGFloat {
-        guard let fraction else { return 0 }
-        return CGFloat(min(max(fraction, 0), 1))
-    }
+    let outOf: Int
 
     var body: some View {
         VStack(spacing: 4) {
-            ZStack {
-                Circle()
-                    .stroke(StrandPalette.textPrimary.opacity(0.10),
-                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                if fraction != nil {
-                    Circle()
-                        // A genuine zero still draws a round-cap bead so scored-0 reads as data, not absence.
-                        .trim(from: 0, to: max(0.0001, clampedFraction))
-                        .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
-                Text(text ?? "–")
-                    .font(StrandFont.rounded(diameter * 0.34, weight: .bold))
-                    .foregroundStyle(text == nil ? StrandPalette.textTertiary : StrandPalette.textPrimary)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .padding(.horizontal, lineWidth + 2)
-            }
-            .frame(width: diameter, height: diameter)
+            ScoreOrb(orb, text: text, diameter: diameter)
             Text(label)
                 .font(labelFont)
-                .foregroundStyle(StrandPalette.textTertiary)
+                .foregroundStyle(StrandPalette.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label))
-        .accessibilityValue(Text(text.map { "\($0) out of \(accessibilityOutOf)" } ?? "unavailable"))
+        .accessibilityValue(Text(text.map { "\($0) out of \(outOf)" } ?? "unavailable"))
     }
 }
 
@@ -421,17 +360,22 @@ struct NOOPWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: NOOPProvider()) { entry in
+            // Always dark, like the app: the orbs are light on black and wash out on a white widget.
             if #available(iOS 17.0, *) {
                 NOOPWidgetView(entry: entry)
-                    .containerBackground(StrandPalette.surfaceBase, for: .widget)
+                    .environment(\.colorScheme, .dark)
+                    .containerBackground(for: .widget) {
+                        Rectangle().fill(StrandPalette.surfaceBase).environment(\.colorScheme, .dark)
+                    }
             } else {
                 NOOPWidgetView(entry: entry)
                     .padding()
                     .background(StrandPalette.surfaceBase)
+                    .environment(\.colorScheme, .dark)
             }
         }
-        .configurationDisplayName("WHOOPIE")
-        .description("Charge, Effort and Rest as score rings, plus live HR and strap battery at a glance.")
+        .configurationDisplayName("VITÆ")
+        .description("Recovery, Strain and Sleep orbs, plus live HR and strap battery at a glance.")
         .supportedFamilies([
             .systemSmall, .systemMedium, .systemLarge,
             .accessoryCircular, .accessoryInline, .accessoryRectangular

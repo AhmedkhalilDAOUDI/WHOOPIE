@@ -222,7 +222,7 @@ struct TrendsView: View {
                 // Match the neighbouring ChartFooter columns so the delta is self-describing instead
                 // of appearing as an unlabeled pill at the edge of the statistics row.
                 Text("Trend")
-                    .textCase(.uppercase)
+                    .strandCase()
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textTertiary)
                 TrendChip(text: deltaText, color: color)
@@ -491,9 +491,9 @@ struct TrendsView: View {
         if chargeAvg != nil || effortAvg != nil || restAvg != nil {
             NoopCard {
                 VStack(alignment: .leading, spacing: NoopMetrics.cardInnerSpacing) {
-                    SectionHeader("Week in review", overline: "Charge · Effort · Rest")
+                    SectionHeader("Week in review", overline: "Recovery · Strain · Sleep")
                     if let v = chargeAvg {
-                        pipScoreRow(label: "Charge", value: v, range: 0...100,
+                        pipScoreRow(label: "Recovery", orb: .recovery, value: v, range: 0...100,
                                     tint: StrandPalette.chargeColor, frac: v / 100,
                                     format: { "\(Int($0.rounded()))" })
                     }
@@ -508,12 +508,12 @@ struct TrendsView: View {
                         let oneDecimal = effortScale == .whoop
                         // The vessel fills off the stored 0–100 internal scale (v), so it agrees with the
                         // Charge/Rest vessels regardless of the displayed Effort unit.
-                        pipScoreRow(label: "Effort", value: display, range: 0...maxV,
+                        pipScoreRow(label: "Strain", orb: .strain, value: display, range: 0...maxV,
                                     tint: StrandPalette.effortColor, frac: v / 100,
                                     format: { oneDecimal ? String(format: "%.1f", $0) : "\(Int($0.rounded()))" })
                     }
                     if let v = restAvg {
-                        pipScoreRow(label: "Rest", value: v, range: 0...100,
+                        pipScoreRow(label: "Sleep", orb: .sleep, value: v, range: 0...100,
                                     tint: StrandPalette.restColor, frac: v / 100,
                                     format: { "\(Int($0.rounded()))" })
                     }
@@ -528,19 +528,19 @@ struct TrendsView: View {
     /// count-up value, over the segmented count-up bar. `frac` (0…1) is the score on the shared 0–100
     /// internal scale so the three vessels read against the same fill — a small liquid accent on a single
     /// headline metric, exactly where it reads well (not on a chart).
-    private func pipScoreRow(label: LocalizedStringKey, value: Double, range: ClosedRange<Double>,
+    private func pipScoreRow(label: LocalizedStringKey, orb: ScoreOrbKind, value: Double, range: ClosedRange<Double>,
                              tint: Color, frac: Double, format: @escaping (Double) -> String) -> some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             Text(label)
                 .font(StrandFont.overline)
                 .tracking(StrandFont.overlineTracking)
-                .textCase(.uppercase)
+                .strandCase()
                 .foregroundStyle(StrandPalette.textSecondary)
             HStack(spacing: NoopMetrics.space3) {
                 // Static (posed) vessel — a small liquid gauge, not a live 60fps canvas, so the three
                 // in this card cost a single cached frame each (same call as Today's small vessels).
-                LiquidVessel(value: max(0, min(1, frac)), tint: tint, animated: false)
-                    .frame(width: 30, height: 30)
+                LiquidVessel(value: max(0, min(1, frac)), tint: tint, animated: false, orb: orb)
+                    .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
                 CountUpText(value: value, format: format,
                             font: StrandFont.number(30, weight: .bold),
@@ -617,7 +617,7 @@ struct TrendsView: View {
         // Charge world — the WHOOP recovery value scale (red→yellow→green) drawn as a crisp flat line
         // with a bright "now" cap. No glow.
         let card = ChartCard(
-            title: "Charge",
+            title: "Recovery",
             // The range bar above already prints the authoritative reading-count caption;
             // the hero only names its window so the count isn't doubled in one card height.
             subtitle: rangeSubtitle,
@@ -632,7 +632,7 @@ struct TrendsView: View {
                               valueRange: 0...106,
                               tip: StrandPalette.chargeBright,
                               valueFormat: { "\(Int($0.rounded()))" },
-                              accessibilityLabel: String(localized: "Charge trend"))
+                              accessibilityLabel: String(localized: "Recovery trend"))
                 } else {
                     sparsePlaceholder
                 }
@@ -657,7 +657,7 @@ struct TrendsView: View {
         // with a hint that a tap opens the detail.
         NavigationLink(value: TabRoute.metric("recovery")) { card }
             .buttonStyle(LiquidPressStyle())
-            .accessibilityHint(Text(String(localized: "Opens the full Charge metric.")))
+            .accessibilityHint(Text(String(localized: "Opens the full Recovery metric.")))
     }
 
     // MARK: Small multiples — HRV / Resting HR / Day Strain
@@ -700,9 +700,10 @@ struct TrendsView: View {
                 )
                 metricChart(
                     // Plotted points + range stay on the stored 0–100 scale (line shape unchanged); only the
-                    // displayed numbers + unit follow the Effort-scale toggle, converted inside `fmt`. (#268)
-                    title: "Effort", unit: "/ \(UnitFormatter.effortScaleMax(effortScale))",
-                    accessibilityTitle: String(localized: "Effort"),
+                    // displayed numbers, unit and axis labels follow the Effort-scale toggle, converted by `fmt`
+                    // and `axisFactor`. (#268)
+                    title: "Strain", unit: "/ \(UnitFormatter.effortScaleMax(effortScale))",
+                    accessibilityTitle: String(localized: "Strain"),
                     metricKey: "strain",
                     points: strainPts,
                     // WHOOP: Effort/Strain is always BLUE — a deep→bright blue line, not the amber ramp.
@@ -711,6 +712,7 @@ struct TrendsView: View {
                     tint: StrandPalette.effortColor,
                     higherIsBetter: nil,
                     range: valueRange(strainPts, fallback: 0...100),
+                    axisFactor: UnitFormatter.effortValue(1, scale: effortScale),
                     fmt: { UnitFormatter.effortDisplay($0, scale: effortScale) }
                 )
             }
@@ -732,6 +734,7 @@ struct TrendsView: View {
         tint: Color?,
         higherIsBetter: Bool?,
         range: ClosedRange<Double>,
+        axisFactor: Double = 1,
         fmt: @escaping (Double) -> String
     ) -> some View {
         let avg = mean(pts)
@@ -745,7 +748,7 @@ struct TrendsView: View {
                 if pts.count >= 2 {
                     glowChart(points: pts, gradient: gradient, valueRange: range,
                               tip: tip, valueFormat: { "\(fmt($0)) \(unit)" },
-                              accessibilityLabel: String(localized: "\(accessibilityTitle) trend"))
+                              accessibilityLabel: String(localized: "\(accessibilityTitle) trend"), axisFactor: axisFactor)
                 } else {
                     sparsePlaceholder
                 }
@@ -780,7 +783,7 @@ struct TrendsView: View {
             guard let dt = date(d.day) else { return nil }
             return RecoveryDay(date: dt, score: d.recovery)
         }
-        let title = (range == .all && repo.days.count > 365) ? String(localized: "Charge (all history)") : String(localized: "Charge (past year)")
+        let title = (range == .all && repo.days.count > 365) ? String(localized: "Recovery (all history)") : String(localized: "Recovery (past year)")
         return NoopCard {
             VStack(alignment: .leading, spacing: NoopMetrics.cardInnerSpacing) {
                 SectionHeader("\(title)", overline: "Calendar", trailing: String(localized: "\(recoveryDays.filter { $0.score != nil }.count) days"))
@@ -815,7 +818,7 @@ struct TrendsView: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Charge scale, depleted to peaked")
+        .accessibilityLabel("Recovery scale, depleted to peaked")
     }
 
     // MARK: Shared bits
@@ -835,16 +838,24 @@ struct TrendsView: View {
     @ViewBuilder
     private func glowChart(points pts: [TrendPoint], gradient: Gradient, valueRange: ClosedRange<Double>,
                            tip: Color, valueFormat: @escaping (Double) -> String,
-                           accessibilityLabel: String) -> some View {
+                           accessibilityLabel: String, axisFactor: Double = 1) -> some View {
         // One crisp, interactive line + area — flat, no blurred glow copy underneath (WHOOP language).
         // The "now" end-cap is drawn INSIDE this chart (nowCapColor) so it's mapped by the chart's own
         // scales and lands on the line — the previous sibling overlay guessed the plot insets and
         // floated the dot left/below the curve (#458).
+        let bars = TrendChartStyle(rawValue: trendChartStyleRaw) == .bar
+        #if os(iOS)
+        // The card is a link, and a touch readout on the line would swallow the tap that opens it. The
+        // page it opens has the readout.
+        let readout = bars
+        #else
+        let readout = true
+        #endif
         TrendChart(points: pts, gradient: gradient, valueRange: valueRange,
                    showsArea: true,
-                   showsBars: TrendChartStyle(rawValue: trendChartStyleRaw) == .bar,
-                   height: NoopMetrics.chartHeight, valueFormat: valueFormat,
-                   accessibilityLabel: accessibilityLabel, nowCapColor: tip)
+                   showsBars: bars,
+                   height: NoopMetrics.chartHeight, showsHover: readout, valueFormat: valueFormat,
+                   accessibilityLabel: accessibilityLabel, nowCapColor: tip, axisFactor: axisFactor)
     }
 
     private var sparsePlaceholder: some View {

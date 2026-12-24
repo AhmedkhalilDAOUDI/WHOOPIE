@@ -127,7 +127,7 @@ xcodegen generate && xcodebuild -project Strand.xcodeproj -scheme Strand \
 | `app-build.yml` | Builds the **app targets** (`Strand` macOS + `NOOPiOS` iOS) **and runs `StrandTests`** on the macOS/`Strand` leg only — the iOS leg is compile-only. iOS leg needs **macos-26** (iOS 26 SDK / `glassEffect`). | macos-15 / macos-26 | **active** — auto-runs on PRs touching its paths (`Strand/**`, `StrandTests/**`, `StrandiOS*/**`, `NOOPWatch*/**`, `Packages/**`, `project.yml`). NO push trigger, so a direct commit to `main` needs a manual dispatch. |
 | `android.yml` | `assembleFullDebug` + `testFullDebugUnitTest` | ubuntu | **active**, path-filtered to `android/**` |
 | `source-hygiene.yml` | Doc comments that bind to nothing (`Tools/doc_comment_lint.py`) | ubuntu | **active** |
-| `i18n-coverage.yml` | Diff-scoped translation gate (`Tools/i18n_audit.py --ci`) | ubuntu | **active** |
+| `i18n-coverage.yml` | Android translation gate, and Apple is English-only (`Tools/i18n_audit.py --ci`) | ubuntu | **active** |
 | `tools-python.yml` | `unittest discover` over `Tools/` and `Tools/linux-capture` | ubuntu | **active**, NO path filter. The core `Tools/` suites assert on product source (`test_home_i18n.py` reads `TodayScreen.kt`, `AppModel.swift`, the xcstrings catalogues), so no path list describes its inputs. Runs on every PR and every push to `main`. |
 | `tools-python-windows.yml` | The `Tools/linux-capture` tests a second time, under legacy Windows console encodings | windows | **active**, path-filtered to `Tools/linux-capture/**`. Those tests read nothing outside their own package, and the runner bills at twice a Linux minute. |
 | `prune-stale-branches.yml` | Deletes branches whose PR merged or closed unmerged | ubuntu | **active**, weekly + dispatch |
@@ -266,8 +266,8 @@ The workflow has no push trigger; a direct non-release commit to `main` needs an
 
 - **One concern per PR.** Keep a protocol change, a schema migration, and a UI change separate.
 - **Use English for all repository-facing text:** PR titles and descriptions, commit messages,
-  issues, review comments, documentation, and code comments. App translations remain in their
-  intended target languages.
+  issues, review comments, documentation, and code comments. The Apple apps ship in English
+  only; Android translations remain in their intended target languages.
 - **Leave issue closure to maintainers.** Reference related issues neutrally with `Refs #N`.
   Avoid GitHub auto-closing keyword + issue references in commit messages, PR descriptions, and
   comments, including quoted text; maintainers decide when a report is resolved and its issue can

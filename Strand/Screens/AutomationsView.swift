@@ -81,7 +81,7 @@ struct AutomationsView: View {
     /// `notif.masterEnabled` key the SedentaryDetector and the notification posting read.
     private var wristAlertsCard: some View {
         Section2(icon: "bell.badge.fill", title: String(localized: "Wrist alerts"),
-                 blurb: String(localized: "Let WHOOPIE tap your wrist for the things you turn on below, so you can leave your phone and still feel what matters."),
+                 blurb: String(localized: "Let VITÆ tap your wrist for the things you turn on below, so you can leave your phone and still feel what matters."),
                  active: wristAlertsMaster) {
             VStack(spacing: 0) {
                 ToggleRow(label: String(localized: "Enable wrist alerts"),
@@ -143,7 +143,7 @@ struct AutomationsView: View {
                     Button {
                         model.runMacAction(behavior.doubleTapAction, shortcut: behavior.doubleTapShortcut)
                     } label: { Label("Test action", systemImage: "play.fill") }
-                    .buttonStyle(.bordered).tint(StrandPalette.accent)
+                    .noopBordered().tint(StrandPalette.accent)
                     .disabled(behavior.doubleTapAction == .none)
                     Spacer()
                     // Live-observing leaf: re-renders on its own when the strap's bond state flips, so a
@@ -224,7 +224,7 @@ struct AutomationsView: View {
                 // v5 L3 closed-loop check-in (master + sub toggles). Default OFF, manual-first. The keys
                 // mirror BiofeedbackPrefs, which the central detector (AppModel.evaluateStress) reads.
                 ToggleRow(label: String(localized: "Stress check-ins (haptic)"),
-                          help: String(localized: "When a fresh, non-exercise HRV dip is detected while you're still, WHOOPIE offers a one-minute guided breath: a single confirming buzz and a dismissible card. Never an alarm, never a diagnosis."),
+                          help: String(localized: "When a fresh, non-exercise HRV dip is detected while you're still, VITÆ offers a one-minute guided breath: a single confirming buzz and a dismissible card. Never an alarm, never a diagnosis."),
                           isOn: $behavior.stressCheckIn)
                 if behavior.stressCheckIn {
                     rowDivider
@@ -392,7 +392,7 @@ struct AutomationsView: View {
                         Button {
                             router.openRhythm()
                         } label: { Label("Open", systemImage: "waveform.path") }
-                        .buttonStyle(.bordered).tint(StrandPalette.accent)
+                        .noopBordered().tint(StrandPalette.accent)
                     }
                     .frame(minHeight: 42).padding(.vertical, 4)
                 }
@@ -423,11 +423,11 @@ struct AutomationsView: View {
     // MARK: - Strain target nudge (#593)
 
     private var strainTargetCard: some View {
-        Section2(icon: "flame", title: String(localized: "Strain target"),
-                 blurb: String(localized: "A once-a-day nudge when your Effort reaches the low end of today's optimal strain range, worked out from your recovery."),
+        Section2(icon: "flame", scoreKey: HeroRingMetric.effort, title: String(localized: "Strain target"),
+                 blurb: String(localized: "A once-a-day nudge when your Strain reaches the low end of today's optimal range, worked out from your recovery."),
                  active: behavior.strainTargetNudge) {
             ToggleRow(label: String(localized: "Notify when optimal strain is reached"),
-                      help: String(localized: "Posts after your strap syncs and WHOOPIE scores the day — not the exact second you cross it. At most once per day."),
+                      help: String(localized: "Posts after your strap syncs and VITÆ scores the day — not the exact second you cross it. At most once per day."),
                       isOn: $behavior.strainTargetNudge)
                 .onChangeCompat(of: behavior.strainTargetNudge) { on in
                     if on {
@@ -526,7 +526,7 @@ private struct BondStatePill: View {
 // MARK: - Local section + row (mirrors the settings idiom)
 
 private struct Section2<Content: View>: View {
-    let icon: String; let title: String; var blurb: String? = nil
+    let icon: String; var scoreKey: String? = nil; let title: String; var blurb: String? = nil
     /// When this automation is enabled the card carries a brighter brand-green wash; otherwise a
     /// faint one — so an active automation reads at a glance. Presentation-only.
     var active: Bool = false
@@ -536,17 +536,20 @@ private struct Section2<Content: View>: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
+                        #if os(macOS)
                         Text("Automation").strandOverline()
+                        #endif
                         if active {
-                            Text("ON").font(StrandFont.overline)
+                            Text("On").strandCase().font(StrandFont.overline)
                                 .tracking(StrandFont.overlineTracking)
                                 .foregroundStyle(StrandPalette.accent)
                         }
                     }
                     HStack(spacing: 10) {
-                        Image(systemName: icon)
-                            .foregroundStyle(active ? StrandPalette.accent : StrandPalette.textSecondary)
-                            .accessibilityHidden(true)
+                        MetricGlyph(key: scoreKey, symbol: icon, orbSize: 26) {
+                            $0.foregroundStyle(active ? StrandPalette.accent : StrandPalette.textSecondary)
+                        }
+                        .accessibilityHidden(true)
                         Text(title).font(StrandFont.title2).foregroundStyle(StrandPalette.textPrimary)
                     }
                 }

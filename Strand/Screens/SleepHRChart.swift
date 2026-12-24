@@ -126,6 +126,7 @@ struct SleepHRChart: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .chartReveal()
             .overlay {
                 hoverLayer(buckets: buckets, nightStartTs: nightStartTs, lo: lo, hi: hi)
             }
@@ -176,6 +177,7 @@ struct SleepHRChart: View {
                     }
                 }
             }
+            .chartTouchScrub { hoverX = $0 }
         }
     }
 }

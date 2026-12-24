@@ -120,9 +120,9 @@ extension WeeklyMetric {
     /// pure StrandAnalytics narration uses, so the UI resolves its own through the catalogue.
     var localizedName: String {
         switch self {
-        case .charge: return String(localized: "Charge")
-        case .effort: return String(localized: "Effort")
-        case .rest:   return String(localized: "Rest")
+        case .charge: return String(localized: "Recovery")
+        case .effort: return String(localized: "Strain")
+        case .rest:   return String(localized: "Sleep")
         case .rhr:    return String(localized: "Resting HR")
         case .hrv:    return String(localized: "HRV")
         }
@@ -402,7 +402,7 @@ struct WeeklyDigestContent: View {
         VStack(alignment: .leading, spacing: 6) {
             Divider().overlay(StrandPalette.hairline)
             if let sd = digest.sleepConsistencySD {
-                Text("Sleep steadiness: Rest varied ±\(fmt1(sd)) pts night to night.")
+                Text("Sleep steadiness: your Sleep score varied ±\(fmt1(sd)) pts night to night.")
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textTertiary)
             }
@@ -578,7 +578,7 @@ private struct DigestScoreCard: View {
                 Text(summary.metric.localizedName)
                     .font(StrandFont.overline)
                     .tracking(StrandFont.overlineTracking)
-                    .textCase(.uppercase)
+                    .strandCase()
                     .foregroundStyle(domain.color)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     .multilineTextAlignment(.center)
@@ -592,21 +592,7 @@ private struct DigestScoreCard: View {
                     }
                 }
             }
-            BevelGauge(
-                fraction: fraction,
-                stops: domain.gradient.stops,
-                tipColor: domain.bright,
-                numberText: numberText,
-                // The 82pt embedded gauge would reduce its proportional caption to
-                // roughly 7pt. Render that caption below with the scalable footnote role.
-                captionText: isEmbedded ? nil : captionText,
-                stateText: nil,
-                supporting: nil,
-                diameter: gaugeDiameter,
-                lineWidth: isEmbedded && !dynamicTypeSize.isAccessibilitySize ? NoopMetrics.space2 : 11,
-                showsLabel: summary.thisWeek.n > 0,
-                animatedFraction: animatedFraction
-            )
+            gauge
             .frame(maxWidth: .infinity)
             .contentShape(Circle())
             .onTapGesture { showScaleGuide = true }
@@ -632,11 +618,55 @@ private struct DigestScoreCard: View {
         .frame(maxWidth: .infinity)
     }
 
+    @ViewBuilder private var gauge: some View {
+        #if os(iOS)
+        if let orb {
+            VStack(spacing: 0) {
+                ScoreOrb(orb, text: summary.thisWeek.n > 0 ? numberText : nil, diameter: gaugeDiameter)
+                if !isEmbedded {
+                    Text(captionText).font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
+                }
+            }
+        } else {
+            bevelGauge
+        }
+        #else
+        bevelGauge
+        #endif
+    }
+
+    private var orb: ScoreOrbKind? {
+        switch summary.metric {
+        case .charge: return .recovery
+        case .effort: return .strain
+        case .rest: return .sleep
+        default: return nil
+        }
+    }
+
+    private var bevelGauge: some View {
+        BevelGauge(
+            fraction: fraction,
+            stops: domain.gradient.stops,
+            tipColor: domain.bright,
+            numberText: numberText,
+            // The 82pt embedded gauge would reduce its proportional caption to
+            // roughly 7pt. Render that caption below with the scalable footnote role.
+            captionText: isEmbedded ? nil : captionText,
+            stateText: nil,
+            supporting: nil,
+            diameter: gaugeDiameter,
+            lineWidth: isEmbedded && !dynamicTypeSize.isAccessibilitySize ? NoopMetrics.space2 : 11,
+            showsLabel: summary.thisWeek.n > 0,
+            animatedFraction: animatedFraction
+        )
+    }
+
     private var metricLabel: some View {
         Text(summary.metric.localizedName)
             .font(StrandFont.overline)
             .tracking(StrandFont.overlineTracking)
-            .textCase(.uppercase)
+            .strandCase()
             .foregroundStyle(domain.color)
     }
 
