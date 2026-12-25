@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import WhoopProtocol
 import WhoopStore
 
 // MARK: - DEBUG-only demo seed (Apple parity with Android's DemoSeeder)
@@ -35,6 +36,9 @@ enum AppleDemoSeeder {
         #endif
         return CommandLine.arguments.contains("--demo-seed")
     }
+
+    /// `--demo-seed --ui-testing`: also seed heart rate, and on iPhone use a throwaway store (`StorePaths`).
+    static var uiTesting: Bool { requested && CommandLine.arguments.contains("--ui-testing") }
 
     /// Seed only if requested AND the store is empty. Safe to call on every launch.
     static func seedIfRequested(into store: WhoopStore) async {
@@ -233,7 +237,19 @@ enum AppleDemoSeeder {
         _ = try await store.upsertAppleDaily(appleRows, deviceId: apple)
         if !workouts.isEmpty { _ = try await store.upsertWorkouts(workouts, deviceId: whoop) }
         if !journal.isEmpty { _ = try await store.upsertJournal(journal, deviceId: whoop) }
+        if uiTesting { try await seedHeartRate(into: store) }
         NSLog("AppleDemoSeeder: seeded \(daily.count) days, \(workouts.count) workouts.")
+    }
+
+    /// One made-up reading a minute from the start of yesterday until now, so the heart rate charts draw.
+    private static func seedHeartRate(into store: WhoopStore) async throws {
+        let cal = Calendar.current
+        let start = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: Date()))!
+        let from = Int(start.timeIntervalSince1970)
+        let hr = stride(from: from, to: Int(Date().timeIntervalSince1970), by: 60).map { ts in
+            HRSample(ts: ts, bpm: 72 + Int(18 * sin(Double(ts - from) / 5_400)))
+        }
+        _ = try await store.insert(Streams(hr: hr), deviceId: whoop)
     }
 
     // MARK: - helpers
