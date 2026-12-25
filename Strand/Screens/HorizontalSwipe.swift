@@ -49,12 +49,23 @@ private struct HorizontalPan: UIViewRepresentable {
 
     static func dismantleUIView(_ probe: Probe, coordinator: ()) { probe.detach() }
 
+    /// A chart that is read by holding claims the touch at once, which stopped a quick swipe across it from
+    /// ever starting. Until that hold is reached, only scrolling may stop the pan there.
+    final class Pan: UIPanGestureRecognizer {
+        var awaitingHold: () -> Bool = { false }
+
+        override func canBePrevented(by other: UIGestureRecognizer) -> Bool {
+            (other is UIPanGestureRecognizer || !awaitingHold()) && super.canBePrevented(by: other)
+        }
+    }
+
     final class Probe: UIView, UIGestureRecognizerDelegate {
         var excluded: (CGPoint, TimeInterval) -> Bool = { _, _ in false }
         var onSwipe: (CGFloat) -> Void = { _ in }
         private var recognizer: UIPanGestureRecognizer?
         private var start = CGPoint.zero
         private var startTime: TimeInterval = 0
+        private var heldFor: TimeInterval { ProcessInfo.processInfo.systemUptime - startTime }
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -67,7 +78,12 @@ private struct HorizontalPan: UIViewRepresentable {
             super.didMoveToWindow()
             detach()
             guard let window else { return }
-            let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
+            let pan = Pan(target: self, action: #selector(panned))
+            // Excluded once held, but not yet: the touch is on such a chart.
+            pan.awaitingHold = { [weak self] in
+                guard let self else { return false }
+                return excluded(start, .infinity) && !excluded(start, heldFor)
+            }
             pan.maximumNumberOfTouches = 1
             pan.delegate = self
             window.addGestureRecognizer(pan)
@@ -115,7 +131,7 @@ private struct HorizontalPan: UIViewRepresentable {
             guard let pan = gestureRecognizer as? UIPanGestureRecognizer, pan === recognizer else { return true }
             let velocity = pan.velocity(in: self)
             return abs(velocity.x) > abs(velocity.y) * 1.5
-                && !excluded(start, ProcessInfo.processInfo.systemUptime - startTime)
+                && !excluded(start, heldFor)
         }
     }
 }
