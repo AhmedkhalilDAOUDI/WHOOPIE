@@ -3,8 +3,8 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The sideways swipe that changes the day, shared by both Today screens.
-enum DaySwipe {
+/// The sideways swipe that changes the day on classic and Liquid Today, and the tab on the iPhone's tab roots.
+enum HorizontalSwipe {
     /// Clearly horizontal and far enough to be deliberate.
     static func accepts(dx: CGFloat, dy: CGFloat) -> Bool {
         abs(dx) > abs(dy) * 1.5 && abs(dx) > 50
@@ -15,15 +15,15 @@ extension View {
     /// Calls `onSwipe` with the horizontal travel. `unless` gets where the finger landed (this view's own
     /// coordinates) and how long it rested before moving; returning true leaves that drag to the content,
     /// so the heart rate charts keep theirs.
-    func daySwipe(unless excluded: @escaping (CGPoint, TimeInterval) -> Bool,
-                  onSwipe: @escaping (CGFloat) -> Void) -> some View {
+    func horizontalSwipe(unless excluded: @escaping (CGPoint, TimeInterval) -> Bool = { _, _ in false },
+                         onSwipe: @escaping (CGFloat) -> Void) -> some View {
         #if os(iOS)
         background(HorizontalPan(excluded: excluded, onSwipe: onSwipe))
         #else
         simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
             let dx = value.translation.width
             guard !excluded(value.startLocation, 0),
-                  DaySwipe.accepts(dx: dx, dy: value.translation.height) else { return }
+                  HorizontalSwipe.accepts(dx: dx, dy: value.translation.height) else { return }
             onSwipe(dx)
         })
         #endif
@@ -86,18 +86,20 @@ private struct HorizontalPan: UIViewRepresentable {
             // From where the finger landed: `translation` only counts from the moment the pan took over.
             let end = pan.location(in: self)
             let dx = end.x - start.x
-            if DaySwipe.accepts(dx: dx, dy: end.y - start.y) { onSwipe(dx) }
+            if HorizontalSwipe.accepts(dx: dx, dy: end.y - start.y) { onSwipe(dx) }
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard let touched = touch.view, let view = screen?.view, touched.isDescendant(of: view) else { return false }
             start = touch.location(in: self)
             startTime = touch.timestamp
-            return start.x > 24   // the left edge stays the system's, for going back
+            // With a page to go back to, the left edge stays the system's.
+            let pushed = (screen?.navigationController?.viewControllers.count ?? 1) > 1
+            return !pushed || start.x > 24
         }
 
         /// From iOS 26 a swipe anywhere on a pushed screen goes back. Without an order the two race, and a
-        /// day swipe sometimes closed the screen instead.
+        /// swipe meant for us sometimes closed the screen instead.
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
             guard #available(iOS 26.0, *) else { return false }

@@ -1254,7 +1254,7 @@ struct TodayView: View {
     private static let daySwipeSpace = "todayDaySwipeSpace"
     #if os(iOS)
 
-    /// #817 - steps one day for a `daySwipe`: right to the older day, left to the newer one, clamped to
+    /// #817 - steps one day for a `horizontalSwipe`: right to the older day, left to the newer one, clamped to
     /// `0 ... earliestDayOffset` so it can't reach a future day or one older than the earliest banked day.
     private func changeDay(dx: CGFloat) {
         // Swipe RIGHT (dx > 0) -> OLDER day (+1 offset); swipe LEFT -> NEWER day (-1 offset).
@@ -1535,9 +1535,9 @@ struct TodayView: View {
         }
         #if os(iOS)
         // #817 - horizontal swipe to change day, clamped by `clampedDayOffset` and gated on a clearly
-        // horizontal drag (see DaySwipe). Attached OUTSIDE the scroll view, as on Liquid Today: on the
+        // horizontal drag (see HorizontalSwipe). Attached OUTSIDE the scroll view, as on Liquid Today: on the
         // scroll content it claimed quick vertical flicks and the screen did not scroll.
-        .daySwipe(unless: { start, _ in hrChartFrame.rect.contains(start) }, onSwipe: changeDay)
+        .horizontalSwipe(unless: { start, _ in hrChartFrame.rect.contains(start) }, onSwipe: changeDay)
         #endif
         // #829 follow-up: the shared space the day-swipe drag + the HR-chart frame reader both measure
         // in (see daySwipeSpace). Declared on BOTH platforms so the chart's `.named` frame lookup is

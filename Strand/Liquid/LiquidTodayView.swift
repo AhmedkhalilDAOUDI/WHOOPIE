@@ -450,7 +450,7 @@ struct LiquidTodayView: View {
         // Swipe left/right to change DAYS (WHOOP-style). Tab-swipe is disabled on Today in RootTabView so
         // this owns the horizontal gesture here.
         // Hold-then-drag on the heart rate card scrubs its chart (`touchScrubGesture`), so that one is not ours.
-        .daySwipe(unless: { start, held in held >= 0.25 && heartRateCardFrame.rect.contains(start) }, onSwipe: changeDay)
+        .horizontalSwipe(unless: { start, held in held >= 0.25 && heartRateCardFrame.rect.contains(start) }, onSwipe: changeDay)
         // A light tick when the day changes (swipe or calendar pick) — the WHOOP-style day nav should
         // feel physical ("every tiny little thing").
         .liquidSelectionHaptic(trigger: selectedDayOffset)

@@ -122,10 +122,10 @@ final class TodayDayNavClampTests: XCTestCase {
 
     /// Only a deliberate sideways drag changes the day: not a short one, and not a slanted scroll.
     func testDaySwipeNeedsAClearlyHorizontalDrag() {
-        XCTAssertTrue(DaySwipe.accepts(dx: 120, dy: 10))
-        XCTAssertTrue(DaySwipe.accepts(dx: -120, dy: 10))
-        XCTAssertFalse(DaySwipe.accepts(dx: 50, dy: 0))
-        XCTAssertFalse(DaySwipe.accepts(dx: 120, dy: 80))
-        XCTAssertFalse(DaySwipe.accepts(dx: 0, dy: 300))
+        XCTAssertTrue(HorizontalSwipe.accepts(dx: 120, dy: 10))
+        XCTAssertTrue(HorizontalSwipe.accepts(dx: -120, dy: 10))
+        XCTAssertFalse(HorizontalSwipe.accepts(dx: 50, dy: 0))
+        XCTAssertFalse(HorizontalSwipe.accepts(dx: 120, dy: 80))
+        XCTAssertFalse(HorizontalSwipe.accepts(dx: 0, dy: 300))
     }
 }
