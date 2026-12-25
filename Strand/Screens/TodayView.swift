@@ -40,8 +40,8 @@ private struct HeroRingRowWidthKey: PreferenceKey {
 /// STARTS inside this frame belongs to the chart's own pinch/pan/double-tap gestures, so a chart pan can
 /// never also flip the day underneath it. Both the gesture's locations and this frame are measured in the
 /// SAME named space, so plain rect containment is layout-direction safe (no leading/trailing or
-/// alignment-guide math to break under RTL). The frame is content-relative (the named space scrolls with
-/// the content), so scrolling never churns the preference; it only re-publishes on a real layout change.
+/// alignment-guide math to break under RTL). The frame moves with every scroll, so it is kept in
+/// `HRChartFrameBox` rather than in state.
 /// When the chart leaves the tree (the sparse-day empty card) no view emits, the value falls back to
 /// `.null`, and `.null.contains(_:)` is always false, so the mask disarms itself.
 private struct HRChartFrameKey: PreferenceKey {
@@ -50,6 +50,12 @@ private struct HRChartFrameKey: PreferenceKey {
         let next = nextValue()
         if !next.isNull { value = next }
     }
+}
+
+/// Holds the chart's frame without observation, for both Today screens: it changes on every scroll frame,
+/// and writing a plain `@State` rect would re-render the screen each time.
+final class HRChartFrameBox {
+    var rect: CGRect = .null
 }
 
 // MARK: - Active-workout-in-progress indicator (Today)
@@ -419,7 +425,7 @@ struct TodayView: View {
     // day-swipe gesture skips any drag that STARTS inside it, giving the chart's pinch/pan/double-tap
     // exclusive ownership of touches over the chart. `.null` (no chart on screen) contains nothing, so
     // the swipe behaves exactly as before wherever the chart isn't.
-    @State private var hrChartFrame: CGRect = .null
+    @State private var hrChartFrame = HRChartFrameBox()
 
     // Day navigation, 0 = today (the logical day), 1 = yesterday, … The DayNavBar chevrons and date
     // jump drive this, and every day-scoped read-out (hero synthesis, the Key-Metrics tiles, the HR
@@ -1241,37 +1247,21 @@ struct TodayView: View {
     #endif
 
     /// #829 follow-up: the named coordinate space the day-swipe drag and the HR-chart frame reader share,
-    /// declared on the scaffold's content stack (the view the swipe gesture is attached to), so the mask's
-    /// containment check compares like with like. Content-relative, so it is scroll-position independent.
+    /// declared around the scaffold (the view the swipe gesture is attached to), so the mask's containment
+    /// check compares like with like. Both are screen-relative, so the chart's frame follows the scroll.
     /// OUTSIDE the iOS conditional: the `.coordinateSpace` modifier and the chart's frame reader compile
     /// on macOS too (only iOS consults the mask), so the constant must exist on both platforms.
     private static let daySwipeSpace = "todayDaySwipeSpace"
     #if os(iOS)
 
-    /// #817 - the day-nav swipe. A horizontal drag flips the day: swipe right (toward today) to the newer
-    /// day, swipe left to the older one. Gated so it only fires on a clearly-horizontal drag past a small
-    /// threshold (vertical scrolling keeps winning), and clamped to `0 ... earliestDayOffset` so it can't
-    /// reach a future day or step older than the earliest banked day. Mirrors the chevron bounds exactly.
-    /// #829 follow-up: measured in the named `daySwipeSpace` and MASKED over the HR chart, a drag that
-    /// starts inside the chart's frame belongs to the chart's pinch/pan/double-tap, never a day flip.
-    private var daySwipeGesture: some Gesture {
-        DragGesture(minimumDistance: 24, coordinateSpace: .named(Self.daySwipeSpace))
-            .onEnded { value in
-                // #829 follow-up: the chart owns every touch that starts within its frame (its pan is the
-                // same horizontal drag). startLocation and hrChartFrame share the daySwipeSpace coordinate
-                // space, so this containment check is layout-direction safe with no RTL special-casing.
-                guard !hrChartFrame.contains(value.startLocation) else { return }
-                let dx = value.translation.width
-                let dy = value.translation.height
-                // Horizontal-dominant and far enough to count as a deliberate day flip.
-                guard abs(dx) > abs(dy) * 1.5, abs(dx) > 50 else { return }
-                // Swipe RIGHT (dx > 0) -> OLDER day (+1 offset); swipe LEFT -> NEWER day (-1 offset).
-                let delta = Self.daySwipeDelta(dx: dx)
-                let next = Self.clampedDayOffset(current: selectedDayOffset, delta: delta,
-                                                 maxOffset: earliestDayOffset)
-                guard next != selectedDayOffset else { return }
-                withAnimation(StrandMotion.interactive) { selectedDayOffset = next }
-            }
+    /// #817 - steps one day for a `horizontalSwipe`: right to the older day, left to the newer one, clamped to
+    /// `0 ... earliestDayOffset` so it can't reach a future day or one older than the earliest banked day.
+    private func changeDay(dx: CGFloat) {
+        // Swipe RIGHT (dx > 0) -> OLDER day (+1 offset); swipe LEFT -> NEWER day (-1 offset).
+        let next = Self.clampedDayOffset(current: selectedDayOffset, delta: Self.daySwipeDelta(dx: dx),
+                                         maxOffset: earliestDayOffset)
+        guard next != selectedDayOffset else { return }
+        withAnimation(StrandMotion.interactive) { selectedDayOffset = next }
     }
 
     /// Picker binding that converts a chosen date back to a whole-day offset (capped at today).
@@ -1535,21 +1525,6 @@ struct TodayView: View {
                 AutoWorkoutCard()
                 sourcesSection
             }
-            #if os(iOS)
-            // #817 - horizontal swipe to change day. A right-swipe (positive X) steps to the NEWER day
-            // (toward today), a left-swipe to the OLDER day, both clamped by `clampedDayOffset` so it can't
-            // pass today or go older than the earliest banked day - the same bounds the chevrons use. A
-            // height/width ratio gate keeps a near-vertical scroll from registering as a day swipe, and a
-            // ~50pt minimum distance avoids stray taps flipping the day. minimumDistance lets the scroll view
-            // win short drags so vertical scrolling is unaffected. #829 follow-up: the gesture is masked over
-            // the HR chart's frame (see daySwipeGesture), the chart's own pinch/pan owns that region.
-            .gesture(daySwipeGesture)
-            #endif
-            // #829 follow-up: the shared space the day-swipe drag + the HR-chart frame reader both measure
-            // in (see daySwipeSpace). Declared on BOTH platforms so the chart's `.named` frame lookup is
-            // always defined; only iOS reads it (the swipe is iOS-only, macOS never consults the mask).
-            .coordinateSpace(name: Self.daySwipeSpace)
-            .onPreferenceChange(HRChartFrameKey.self) { hrChartFrame = $0 }
             // #755: mirror `LiveState.backfilling` into `liveBackfillingFlag` WITHOUT TodayView observing
             // LiveState (which would re-flood `body` ~1 Hz, see the top-of-type note). The bridge is a
             // zero-size leaf in `.background` (no layout impact) that owns the observation and pushes only
@@ -1558,6 +1533,17 @@ struct TodayView: View {
             .background(BackfillFlagBridge(flag: $liveBackfillingFlag,
                                             pendingSyncFlag: $liveHistoryPendingSyncFlag))
         }
+        #if os(iOS)
+        // #817 - horizontal swipe to change day, clamped by `clampedDayOffset` and gated on a clearly
+        // horizontal drag (see HorizontalSwipe). Attached OUTSIDE the scroll view, as on Liquid Today: on the
+        // scroll content it claimed quick vertical flicks and the screen did not scroll.
+        .horizontalSwipe(unless: { start, _ in hrChartFrame.rect.contains(start) }, onSwipe: changeDay)
+        #endif
+        // #829 follow-up: the shared space the day-swipe drag + the HR-chart frame reader both measure
+        // in (see daySwipeSpace). Declared on BOTH platforms so the chart's `.named` frame lookup is
+        // always defined; only iOS reads it (the swipe is iOS-only, macOS never consults the mask).
+        .coordinateSpace(name: Self.daySwipeSpace)
+        .onPreferenceChange(HRChartFrameKey.self) { hrChartFrame.rect = $0 }
         // Reload when the data refreshes OR the selected day changes, the HR trend and Rest score are
         // day-scoped, so navigating must re-fetch them for the newly selected window.
         .task(id: TodayLoadKey(seq: repo.refreshSeq, offset: selectedDayOffset,
@@ -3072,6 +3058,7 @@ struct TodayView: View {
             }
         }
         .padding(.vertical, 13)
+        .contentShape(Rectangle())   // the gap between label and value is part of the link too
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(label): \(value) \(unit)")
     }
@@ -3648,9 +3635,8 @@ struct TodayView: View {
                     )
                     // #829 follow-up: publish the chart's frame (in the shared day-swipe space) so the
                     // page-level day-swipe can mask itself over the chart, giving the pinch/pan/double-tap
-                    // exclusive ownership of touches that start here. Zero-impact reader: a clear
-                    // background adds no visual and no intrinsic size, and the frame is content-relative,
-                    // so scrolling never re-publishes it (mirrors the HeroRingRowWidthKey pattern).
+                    // exclusive ownership of touches that start here. A clear background adds no visual
+                    // and no intrinsic size. Scrolling re-publishes the frame, into a box that renders nothing.
                     .background(
                         GeometryReader { geo in
                             Color.clear.preference(key: HRChartFrameKey.self,

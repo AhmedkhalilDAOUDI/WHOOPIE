@@ -1,8 +1,20 @@
 import Foundation
 enum StorePaths {
+    #if DEBUG && os(iOS)
+    /// One new store per launch, so a UI test never opens the real one.
+    private static let uiTestDirectory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("ui-test-\(UUID().uuidString)", isDirectory: true)
+    #endif
+
     /// `<AppSupport>/OpenWhoop/whoop.sqlite`, creating the directory if needed.
     static func defaultDatabasePath() throws -> String {
         let fm = FileManager.default
+        #if DEBUG && os(iOS)
+        if AppleDemoSeeder.uiTesting {
+            try fm.createDirectory(at: uiTestDirectory, withIntermediateDirectories: true)
+            return uiTestDirectory.appendingPathComponent("whoop.sqlite").path
+        }
+        #endif
         let appSupport = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                     appropriateFor: nil, create: true)
         #if DEBUG && os(macOS)
